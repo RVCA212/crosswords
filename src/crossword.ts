@@ -1,0 +1,81 @@
+import type { PuzzleSpec } from './puzzles';
+
+export type Direction = 'Across' | 'Down';
+export type Entry = { id: string; number: number; direction: Direction; cells: number[]; clue: string };
+export type Selection = { entry: Entry; cell: number };
+
+type Tile = { answer: string; number?: number; Across?: Entry; Down?: Entry };
+
+export function buildPuzzle(spec: PuzzleSpec) {
+  const height = spec.rows.length;
+  const width = spec.rows[0]!.length;
+  const tiles: (Tile | null)[] = Array.from(spec.rows.join(''), (answer) => answer === '#' ? null : { answer });
+  const groups: Record<Direction, Entry[]> = { Across: [], Down: [] };
+  let number = 0;
+
+  tiles.forEach((tile, index) => {
+    if (!tile) return;
+    const column = index % width;
+    const startsAcross = column === 0 || !tiles[index - 1];
+    const startsDown = !tiles[index - width];
+    if (!startsAcross && !startsDown) return;
+    tile.number = ++number;
+    for (const direction of ['Across', 'Down'] as const) {
+      if (direction === 'Across' ? !startsAcross : !startsDown) continue;
+      const cells: number[] = [];
+      for (let cell = index; tiles[cell]; cell += direction === 'Across' ? 1 : width) {
+        cells.push(cell);
+        if (direction === 'Across' && cell % width === width - 1) break;
+      }
+      const clues = direction === 'Across' ? spec.across : spec.down;
+      const entry: Entry = { id: `${number}${direction[0]}`, number, direction, cells, clue: clues[number]! };
+      groups[direction].push(entry);
+      for (const cell of cells) tiles[cell]![direction] = entry;
+    }
+  });
+
+  return { ...spec, width, height, tiles, groups, entries: [...groups.Across, ...groups.Down], total: tiles.filter(Boolean).length };
+}
+
+export type Puzzle = ReturnType<typeof buildPuzzle>;
+export type Letters = Record<number, string>;
+
+export function isSolved(puzzle: Puzzle, letters: Letters) {
+  return puzzle.tiles.every((tile, cell) => !tile || tile.answer === letters[cell]);
+}
+
+export function wrongCells(puzzle: Puzzle, letters: Letters) {
+  return puzzle.tiles.flatMap((tile, cell) => tile && letters[cell] && letters[cell] !== tile.answer ? [cell] : []);
+}
+
+export function openEntry(entry: Entry, letters: Letters): Selection {
+  return { entry, cell: entry.cells.find((cell) => !letters[cell]) ?? entry.cells[0]! };
+}
+
+export function selectTile(puzzle: Puzzle, selection: Selection, cell: number): Selection {
+  const tile = puzzle.tiles[cell];
+  if (!tile) return selection;
+  const direction = selection.entry.direction;
+  const other = direction === 'Across' ? 'Down' : 'Across';
+  const entry = cell === selection.cell ? tile[other] ?? tile[direction] : tile[direction] ?? tile[other];
+  return entry ? { entry, cell } : selection;
+}
+
+export function advance(puzzle: Puzzle, { entry, cell }: Selection, letters: Letters): Selection {
+  const after = entry.cells.indexOf(cell) + 1;
+  const blank = [...entry.cells.slice(after), ...entry.cells.slice(0, after)].find((index) => !letters[index]);
+  if (blank !== undefined) return { entry, cell: blank };
+
+  const at = puzzle.entries.indexOf(entry);
+  const next = [...puzzle.entries.slice(at + 1), ...puzzle.entries.slice(0, at)]
+    .find((candidate) => candidate.cells.some((index) => !letters[index]));
+  return next ? openEntry(next, letters) : { entry, cell };
+}
+
+export function erase(selection: Selection, letters: Letters) {
+  const { entry, cell } = selection;
+  const target = letters[cell] ? cell : entry.cells[entry.cells.indexOf(cell) - 1] ?? cell;
+  const next = { ...letters };
+  delete next[target];
+  return { letters: next, selection: { entry, cell: target } };
+}
