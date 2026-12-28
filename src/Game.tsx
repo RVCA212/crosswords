@@ -268,7 +268,7 @@ export function Game() {
                   </IconButton>
                 )}
                 <IconButton testID="word-button" label="Word of the Day" styles={styles} onPress={() => { setOverlay('word'); haptics.selection(); }}>
-                  <Text allowFontScaling={false} style={[styles.iconGlyph, styles.starGlyph]}>★</Text>
+                  <EasterEggIcon color={theme.amber} innerColor={theme.smallButton} />
                 </IconButton>
               </View>
             </View>
@@ -457,6 +457,42 @@ function GearIcon({ color, innerColor }: { color: string; innerColor: string }) 
             backgroundColor: innerColor,
           }}
         />
+      </View>
+    </View>
+  );
+}
+
+function EasterEggIcon({ color, innerColor }: { color: string; innerColor: string }) {
+  return (
+    <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }} accessible={false}>
+      <View
+        style={{
+          width: 16,
+          height: 20,
+          borderTopLeftRadius: 8,
+          borderTopRightRadius: 8,
+          borderBottomLeftRadius: 7,
+          borderBottomRightRadius: 7,
+          backgroundColor: color,
+          overflow: 'hidden',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ position: 'absolute', top: 4.5, left: 0, right: 0, height: 1.5, backgroundColor: innerColor }} />
+        <View style={{ position: 'absolute', top: 8.7, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' }}>
+          {[0, 1, 2].map((i) => (
+            <View
+              key={i}
+              style={{
+                width: 2.6,
+                height: 2.6,
+                backgroundColor: innerColor,
+                transform: [{ rotate: '45deg' }],
+              }}
+            />
+          ))}
+        </View>
+        <View style={{ position: 'absolute', top: 14, left: 0, right: 0, height: 1.5, backgroundColor: innerColor }} />
       </View>
     </View>
   );
@@ -668,7 +704,6 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     puzzleTitleCompact: { fontSize: 21 },
     message: { fontFamily: sans, position: 'absolute', left: 0, right: 0, top: 1, fontSize: 12, lineHeight: 16, color: colors.pine, fontWeight: '700' },
     iconGlyph: { fontFamily: sans, color: colors.pine, fontSize: 18, fontWeight: '800', includeFontPadding: false },
-    starGlyph: { color: colors.amber, fontSize: 21 },
     boardArea: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
     tileCurrentText: { color: colors.tileCurrentText },
     clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginBottom: 8, borderRadius: 13, borderColor: colors.line, borderWidth: 1, ...raised(4, colors.keyBorder), backgroundColor: colors.white },

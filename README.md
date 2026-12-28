@@ -1,6 +1,6 @@
 # Crosswords
 
-A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the star button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The game starts in a flat 2D look, and Settings has a 3D look as well. In 3D, the active word rises out of it, and dragging the board turns it to look around, until you let go. Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
+A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the Easter egg button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The game starts in a flat 2D look, and Settings has a 3D look as well. In 3D, the active word rises out of it, and dragging the board turns it to look around, until you let go. Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
 
 ## Add a day
 
