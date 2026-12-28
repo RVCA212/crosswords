@@ -25,6 +25,7 @@ const colors = {
   amber: '#9A6914', blush: '#F7DED6', red: '#8F3B30',
 };
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
+const sans = Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' });
 const digits = (value: number) => String(value).padStart(2, '0');
 const clueLabel = (entry: Entry) => `${entry.number} ${entry.direction}`;
 
@@ -227,18 +228,11 @@ export function Game() {
                   accessibilityRole="button"
                   accessibilityLiveRegion="polite"
                   accessibilityState={{ disabled: !loaded }}
-                  accessibilityLabel={`${clueLabel(selection.entry)}, ${selection.entry.cells.length} letters, ${selection.entry.clue}`}
+                  accessibilityLabel={selection.entry.clue}
                   accessibilityHint={`Switches to ${selection.entry.direction === 'Across' ? 'Down' : 'Across'} on the current square`}
                   disabled={!loaded}
                   onPress={flipDirection}
                   style={({ pressed }) => [styles.clueContent, pressed && styles.clueContentPressed]}>
-                  <View style={styles.clueMetaRow}>
-                    <View style={styles.directionBadge}>
-                      <Text style={styles.clueMeta}>{clueLabel(selection.entry)}</Text>
-                      <Text style={styles.directionSwitch} accessible={false}>⇄</Text>
-                    </View>
-                    <Text style={styles.clueLength}>{selection.entry.cells.length} letters</Text>
-                  </View>
                   <Text testID="active-clue" style={styles.clueText}>{selection.entry.clue}</Text>
                 </Pressable>
                 <Arrow direction={1} onPress={() => move(1)} />
@@ -400,7 +394,7 @@ const styles = StyleSheet.create({
   markGold: { width: 7, height: 7, backgroundColor: colors.gold, borderRadius: 1 },
   markEmpty: { width: 7, height: 7 },
   brand: { flexShrink: 1 },
-  brandKicker: { color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.65 },
+  brandKicker: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.65 },
   brandTitle: { fontFamily: serif, fontSize: 27, lineHeight: 31, fontWeight: '700', color: colors.pine },
   dayWrap: { flexDirection: 'row', gap: 3, backgroundColor: '#EBEEE4', borderRadius: 14, padding: 4 },
   dayTab: { flex: 1, minHeight: 48, paddingVertical: 4, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 10 },
@@ -408,10 +402,10 @@ const styles = StyleSheet.create({
   dayTabToday: { backgroundColor: '#F5F0DF', borderWidth: 1, borderColor: '#DEC484' },
   dayTabSolved: { backgroundColor: '#E1ECDC' },
   dayTabActive: { backgroundColor: colors.pine },
-  dayShort: { fontWeight: '800', fontSize: 9, letterSpacing: 0.4, color: colors.muted, includeFontPadding: false },
+  dayShort: { fontFamily: sans, fontWeight: '800', fontSize: 9, letterSpacing: 0.4, color: colors.muted, includeFontPadding: false },
   dayShortToday: { color: colors.amber },
   dayShortActive: { color: '#C6D6C7' },
-  dayNum: { fontVariant: ['tabular-nums'], fontWeight: '800', fontSize: 13, color: colors.pine, includeFontPadding: false },
+  dayNum: { fontFamily: sans, fontVariant: ['tabular-nums'], fontWeight: '800', fontSize: 13, color: colors.pine, includeFontPadding: false },
   dayNumSolved: { color: '#2B684A' },
   dayNumActive: { color: colors.white },
   dayNumActiveSolved: { color: colors.gold },
@@ -423,13 +417,13 @@ const styles = StyleSheet.create({
   bodyCompact: { paddingTop: 8, gap: 7 },
   puzzleHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   puzzleIntro: { flex: 1 },
-  dayMeta: { color: colors.muted, fontWeight: '800', fontSize: 10, letterSpacing: 1.1, marginBottom: 1 },
+  dayMeta: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 10, letterSpacing: 1.1, marginBottom: 1 },
   dayMetaToday: { color: colors.amber },
   puzzleTitle: { fontFamily: serif, fontSize: 24, fontWeight: '700', color: colors.pine },
   puzzleTitleCompact: { fontSize: 21 },
-  subtitle: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
+  subtitle: { fontFamily: sans, fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
   meter: { gap: 5, minWidth: 55, alignItems: 'stretch' },
-  meterNumber: { textAlign: 'right', fontSize: 12, fontWeight: '800', color: colors.pine, fontVariant: ['tabular-nums'] },
+  meterNumber: { fontFamily: sans, textAlign: 'right', fontSize: 12, fontWeight: '800', color: colors.pine, fontVariant: ['tabular-nums'] },
   meterTotal: { color: colors.muted, fontWeight: '600' },
   meterTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
   meterFill: { height: 4, borderRadius: 2, backgroundColor: '#518365' },
@@ -441,24 +435,19 @@ const styles = StyleSheet.create({
   tileSolved: { backgroundColor: '#EDF3E6' },
   tileWrong: { backgroundColor: colors.blush },
   tileWrongCurrent: { backgroundColor: '#F0B6A7' },
-  tileNumber: { position: 'absolute', left: 3, top: 1, color: colors.pine, fontWeight: '600', includeFontPadding: false },
-  tileLetter: { color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
+  tileNumber: { fontFamily: sans, position: 'absolute', left: 3, top: 1, color: colors.pine, fontWeight: '600', includeFontPadding: false },
+  tileLetter: { fontFamily: sans, color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
   errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
   clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 70, borderRadius: 13, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.white },
   clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, marginVertical: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 9 },
   clueContentPressed: { backgroundColor: '#EDF2E6', opacity: 0.85 },
-  clueMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  directionBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.sage, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  clueMeta: { color: colors.pine, fontSize: 11, fontWeight: '800', letterSpacing: 0.65, textTransform: 'uppercase', includeFontPadding: false },
-  directionSwitch: { color: colors.muted, fontSize: 11, fontWeight: '700', includeFontPadding: false },
-  clueLength: { color: colors.muted, fontSize: 11, fontWeight: '600' },
-  clueText: { color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  clueText: { fontFamily: sans, color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
   arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
-  arrowGlyph: { color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
+  arrowGlyph: { fontFamily: sans, color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginTop: -4 },
   smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#EDF0E6' },
-  smallButtonLabel: { color: colors.pine, fontSize: 12, fontWeight: '800' },
-  feedback: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, lineHeight: 14 },
+  smallButtonLabel: { fontFamily: sans, color: colors.pine, fontSize: 12, fontWeight: '800' },
+  feedback: { fontFamily: sans, flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, lineHeight: 14 },
   feedbackError: { color: colors.red },
   keyboard: { backgroundColor: colors.keyboard, borderTopWidth: 1, borderColor: colors.line, gap: 5, paddingHorizontal: 6, paddingTop: 8, paddingBottom: 5 },
   keyboardCompact: { paddingTop: 5, paddingBottom: 3, gap: 4 },
@@ -468,18 +457,18 @@ const styles = StyleSheet.create({
   keyCompact: { minHeight: 37 },
   keyAction: { flex: 1.45, backgroundColor: '#CFDECC' },
   keyPressed: { backgroundColor: colors.gold },
-  keyLabel: { color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
+  keyLabel: { fontFamily: sans, color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
   keyActionLabel: { fontSize: 21 },
   pressed: { opacity: 0.64 },
   winCard: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 13, backgroundColor: colors.pine, borderRadius: 13 },
   winBadge: { width: 37, height: 37, borderRadius: 19, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  winBadgeText: { color: colors.pine, fontSize: 21, fontWeight: '800' },
+  winBadgeText: { fontFamily: sans, color: colors.pine, fontSize: 21, fontWeight: '800' },
   winText: { flex: 1 },
   winTitle: { color: colors.white, fontFamily: serif, fontSize: 22, fontWeight: '700' },
-  winCopy: { color: colors.sage, fontSize: 13, marginTop: 2 },
+  winCopy: { fontFamily: sans, color: colors.sage, fontSize: 13, marginTop: 2 },
   winActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   primaryButton: { backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 14, minHeight: 44 },
-  primaryLabel: { fontSize: 14, fontWeight: '800', color: colors.white },
+  primaryLabel: { fontFamily: sans, fontSize: 14, fontWeight: '800', color: colors.white },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#142B22A6', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 55 },
   sheet: { backgroundColor: colors.paper, borderRadius: 19, padding: 17, width: '100%', maxWidth: 440, maxHeight: '84%' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 9 },
@@ -488,14 +477,14 @@ const styles = StyleSheet.create({
   directionTabs: { flexDirection: 'row', gap: 6, paddingBottom: 9 },
   directionTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.keyboard, borderRadius: 8 },
   directionTabActive: { backgroundColor: colors.pine },
-  directionLabel: { fontSize: 13, fontWeight: '800', color: colors.pine },
+  directionLabel: { fontFamily: sans, fontSize: 13, fontWeight: '800', color: colors.pine },
   directionLabelActive: { color: colors.white },
   clueList: { flexGrow: 0, flexShrink: 1 },
   clueRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 7, minHeight: 43, borderBottomWidth: 1, borderColor: colors.line },
   clueRowActive: { backgroundColor: colors.sage, borderRadius: 6 },
-  rowNumber: { width: 23, color: colors.pine, fontSize: 12, fontWeight: '800' },
-  rowClue: { flex: 1, color: colors.pine, fontSize: 14, lineHeight: 19 },
-  rowLength: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  restartCopy: { color: colors.muted, fontSize: 15, lineHeight: 21 },
+  rowNumber: { fontFamily: sans, width: 23, color: colors.pine, fontSize: 12, fontWeight: '800' },
+  rowClue: { fontFamily: sans, flex: 1, color: colors.pine, fontSize: 14, lineHeight: 19 },
+  rowLength: { fontFamily: sans, color: colors.muted, fontSize: 12, fontWeight: '600' },
+  restartCopy: { fontFamily: sans, color: colors.muted, fontSize: 15, lineHeight: 21 },
   restartButton: { marginTop: 16, alignSelf: 'stretch' },
 });
