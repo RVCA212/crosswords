@@ -52,12 +52,20 @@ export function openEntry(entry: Entry, letters: Letters): Selection {
   return { entry, cell: entry.cells.find((cell) => !letters[cell]) ?? entry.cells[0]! };
 }
 
+export function toggleDirection(puzzle: Puzzle, selection: Selection): Selection {
+  const tile = puzzle.tiles[selection.cell];
+  const other: Direction = selection.entry.direction === 'Across' ? 'Down' : 'Across';
+  const entry = tile?.[other];
+  return entry ? { entry, cell: selection.cell } : selection;
+}
+
 export function selectTile(puzzle: Puzzle, selection: Selection, cell: number): Selection {
+  if (cell === selection.cell) return toggleDirection(puzzle, selection);
   const tile = puzzle.tiles[cell];
   if (!tile) return selection;
   const direction = selection.entry.direction;
   const other = direction === 'Across' ? 'Down' : 'Across';
-  const entry = cell === selection.cell ? tile[other] ?? tile[direction] : tile[direction] ?? tile[other];
+  const entry = tile[direction] ?? tile[other];
   return entry ? { entry, cell } : selection;
 }
 

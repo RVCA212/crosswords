@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advance, buildPuzzle, erase, isSolved, openEntry, selectTile, wrongCells } from './src/crossword.ts';
+import { advance, buildPuzzle, erase, isSolved, openEntry, selectTile, toggleDirection, wrongCells } from './src/crossword.ts';
 import { puzzleSpecs } from './src/puzzles.ts';
 
 const puzzles = puzzleSpecs.map(buildPuzzle);
@@ -67,4 +67,28 @@ test('backspace steps to the preceding letter from an empty square', () => {
   const result = erase({ entry, cell: second }, { [first]: 'A' });
   assert.deepEqual(result.letters, {});
   assert.equal(result.selection.cell, first);
+});
+
+test('toggleDirection switches between Across and Down on the same square', () => {
+  const puzzle = puzzles[0];
+  const entry = puzzle.groups.Across[0];
+  const start = { entry, cell: entry.cells[1] };
+  assert.equal(start.entry.direction, 'Across');
+
+  const down = toggleDirection(puzzle, start);
+  assert.equal(down.entry.direction, 'Down');
+  assert.equal(down.cell, start.cell);
+  assert.ok(down.entry.cells.includes(start.cell));
+
+  const across = toggleDirection(puzzle, down);
+  assert.equal(across.entry, start.entry);
+  assert.equal(across.cell, start.cell);
+
+  const withoutCrossing = {
+    ...puzzle,
+    tiles: puzzle.tiles.map((tile, index) => (index === start.cell && tile ? { ...tile, Down: undefined } : tile)),
+  };
+  const unchanged = toggleDirection(withoutCrossing, start);
+  assert.equal(unchanged.entry, start.entry);
+  assert.equal(unchanged.cell, start.cell);
 });

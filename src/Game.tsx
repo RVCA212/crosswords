@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { haptics, useGamePaused, usePersistentState, useSafeAreaInsets } from '@wylnn/sdk';
-import { advance, buildPuzzle, erase, isSolved, openEntry, selectTile, wrongCells } from './crossword';
+import { advance, buildPuzzle, erase, isSolved, openEntry, selectTile, toggleDirection, wrongCells } from './crossword';
 import type { Direction, Entry, Letters, Puzzle, Selection } from './crossword';
 import { puzzleSpecs } from './puzzles';
 
@@ -65,6 +65,12 @@ export function Game() {
     const at = puzzle.entries.indexOf(selection.entry);
     const next = (at + offset + puzzle.entries.length) % puzzle.entries.length;
     select(openEntry(puzzle.entries[next]!, letters));
+    haptics.selection();
+  }
+
+  function flipDirection() {
+    if (paused || solved || !loaded) return;
+    select(toggleDirection(puzzle, selection));
     haptics.selection();
   }
 
@@ -173,10 +179,25 @@ export function Game() {
             ) : (
               <View style={styles.clueCard}>
                 <Arrow direction={-1} onPress={() => move(-1)} />
-                <View style={styles.clueContent} accessibilityLiveRegion="polite">
-                  <Text style={styles.clueMeta}>{clueLabel(selection.entry)} <Text style={styles.clueLength}>· {selection.entry.cells.length} letters</Text></Text>
+                <Pressable
+                  testID="active-clue-button"
+                  accessibilityRole="button"
+                  accessibilityLiveRegion="polite"
+                  accessibilityState={{ disabled: !loaded }}
+                  accessibilityLabel={`${clueLabel(selection.entry)}, ${selection.entry.cells.length} letters, ${selection.entry.clue}`}
+                  accessibilityHint={`Switches to ${selection.entry.direction === 'Across' ? 'Down' : 'Across'} on the current square`}
+                  disabled={!loaded}
+                  onPress={flipDirection}
+                  style={({ pressed }) => [styles.clueContent, pressed && styles.clueContentPressed]}>
+                  <View style={styles.clueMetaRow}>
+                    <View style={styles.directionBadge}>
+                      <Text style={styles.clueMeta}>{clueLabel(selection.entry)}</Text>
+                      <Text style={styles.directionSwitch} accessible={false}>⇄</Text>
+                    </View>
+                    <Text style={styles.clueLength}>{selection.entry.cells.length} letters</Text>
+                  </View>
                   <Text testID="active-clue" style={styles.clueText}>{selection.entry.clue}</Text>
-                </View>
+                </Pressable>
                 <Arrow direction={1} onPress={() => move(1)} />
               </View>
             )}
@@ -191,7 +212,7 @@ export function Game() {
               <View style={styles.toolbar}>
                 <SmallButton label="All clues" onPress={() => { setClueDirection(selection.entry.direction); setOverlay('clues'); }} />
                 <Text accessibilityLiveRegion="polite" style={[styles.feedback, marks.length > 0 && styles.feedbackError]}>
-                  {marks.length ? `${marks.length} ${marks.length === 1 ? 'letter' : 'letters'} to revisit.` : feedback || (filled === puzzle.total ? 'Grid full! Check for letters to revisit.' : 'Tap the gold square to switch direction.')}
+                  {marks.length ? `${marks.length} ${marks.length === 1 ? 'letter' : 'letters'} to revisit.` : feedback || (filled === puzzle.total ? 'Grid full! Check for letters to revisit.' : 'Tap the clue or gold square to switch direction.')}
                 </Text>
                 <SmallButton label="Check" onPress={check} />
               </View>
@@ -367,9 +388,13 @@ const styles = StyleSheet.create({
   tileLetter: { color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
   errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
   clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 70, borderRadius: 13, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.white },
-  clueContent: { flex: 1, gap: 3, paddingVertical: 8 },
-  clueMeta: { color: colors.pine, fontSize: 11, fontWeight: '800', letterSpacing: 0.65, textTransform: 'uppercase' },
-  clueLength: { color: colors.muted, fontWeight: '600', letterSpacing: 0 },
+  clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, marginVertical: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 9 },
+  clueContentPressed: { backgroundColor: '#EDF2E6', opacity: 0.85 },
+  clueMetaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  directionBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.sage, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  clueMeta: { color: colors.pine, fontSize: 11, fontWeight: '800', letterSpacing: 0.65, textTransform: 'uppercase', includeFontPadding: false },
+  directionSwitch: { color: colors.muted, fontSize: 11, fontWeight: '700', includeFontPadding: false },
+  clueLength: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   clueText: { color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
   arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
   arrowGlyph: { color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
