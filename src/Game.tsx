@@ -331,7 +331,9 @@ function Board({ puzzle, selection, letters, marks, size, solved, onPick }: {
                 accessibilityLabel={`${tile.number ? `Number ${tile.number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letters[cell] || 'empty'}${marked ? ', incorrect' : ''}`}
                 style={[styles.tile, { width: size, height: size }, inEntry && styles.tileInEntry, solved && styles.tileSolved, current && styles.tileCurrent, marked && styles.tileWrong, marked && current && styles.tileWrongCurrent]}>
                 {tile.number !== undefined && <Text allowFontScaling={false} style={[styles.tileNumber, { fontSize: size < 35 ? 9 : 11 }]}>{tile.number}</Text>}
-                <Text allowFontScaling={false} style={[styles.tileLetter, { fontSize: Math.round(size * 0.48) }, marked && styles.feedbackError]}>{letters[cell] ?? ''}</Text>
+                {letters[cell] ? (
+                  <Text allowFontScaling={false} style={[styles.tileLetter, { fontSize: Math.round(size * 0.48) }, marked && styles.feedbackError]}>{letters[cell]}</Text>
+                ) : null}
                 {marked && <View style={styles.errorMark} />}
               </Pressable>
             ) : <View key={cell} style={{ width: size, height: size }} />;
@@ -436,7 +438,7 @@ const styles = StyleSheet.create({
   tileWrong: { backgroundColor: colors.blush },
   tileWrongCurrent: { backgroundColor: '#F0B6A7' },
   tileNumber: { fontFamily: sans, position: 'absolute', left: 3, top: 1, color: colors.pine, fontWeight: '600', includeFontPadding: false },
-  tileLetter: { fontFamily: sans, color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
+  tileLetter: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
   errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
   clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 70, borderRadius: 13, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.white },
   clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, marginVertical: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 9 },
@@ -457,7 +459,7 @@ const styles = StyleSheet.create({
   keyCompact: { minHeight: 37 },
   keyAction: { flex: 1.45, backgroundColor: '#CFDECC' },
   keyPressed: { backgroundColor: colors.gold },
-  keyLabel: { fontFamily: sans, color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
+  keyLabel: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
   keyActionLabel: { fontSize: 21 },
   pressed: { opacity: 0.64 },
   winCard: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 13, backgroundColor: colors.pine, borderRadius: 13 },
