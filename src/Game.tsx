@@ -11,6 +11,7 @@ import {
   isSolved,
   openEntry,
   selectTile,
+  step,
   wrongCells,
 } from './crossword';
 import type { Direction, Entry, Letters, Puzzle, Selection } from './crossword';
@@ -113,11 +114,9 @@ export function Game() {
     setCursor({ dateKey: day.dateKey, selection: next });
   }
 
-  function move(offset: number) {
+  function move(offset: 1 | -1) {
     if (paused || solved || !loaded) return;
-    const at = puzzle.entries.indexOf(selection.entry);
-    const next = (at + offset + puzzle.entries.length) % puzzle.entries.length;
-    select(openEntry(puzzle.entries[next]!, letters));
+    select(step(puzzle, selection, letters, offset, activeMarks));
     haptics.selection();
   }
 

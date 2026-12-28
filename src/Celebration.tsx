@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { haptics, useGameLoop, useGamePaused } from '@wylnn/sdk';
+import { audio, haptics, useGameLoop, useGamePaused } from '@wylnn/sdk';
+import cheer from '../assets/celebration.mp3';
 
 type ConfettiPiece = {
   id: number;
@@ -51,7 +52,9 @@ const CONFETTI_COLORS = [
 
 const LADYBUG_TINTS = ['#E62B2B', '#D92323', '#EF3B2D', '#CC1F28'];
 
-const DURATION = 10.5;
+/** How long the ladybugs stay after the last piece of confetti has left the screen, with their fade-out, in seconds. */
+const LINGER = 1;
+const FADE = 0.4;
 
 function createConfetti(width: number, height: number): ConfettiPiece[] {
   const pieces: ConfettiPiece[] = [];
@@ -408,6 +411,7 @@ export function Celebration({
 }) {
   const paused = useGamePaused();
   const elapsedRef = useRef(0);
+  const endRef = useRef(Infinity);
   const confettiRef = useRef<ConfettiPiece[]>([]);
   const bugsRef = useRef<Ladybug[]>([]);
   const doneRef = useRef(false);
@@ -415,10 +419,13 @@ export function Celebration({
 
   useEffect(() => {
     elapsedRef.current = 0;
+    endRef.current = Infinity;
     doneRef.current = false;
     confettiRef.current = createConfetti(width, height);
     bugsRef.current = createLadybugs(width, height);
     setFrame((f) => f + 1);
+
+    const sound = audio.play(cheer);
 
     // Celebratory vibration sequence
     haptics.notify('success');
@@ -434,6 +441,8 @@ export function Celebration({
 
     return () => {
       for (const timer of timers) clearTimeout(timer);
+      // Leaving the puzzle early cuts the cheer; a celebration that ran to its end lets it ring out.
+      if (!doneRef.current) sound.stop();
     };
   }, [celebrationId, width, height]);
 
@@ -461,7 +470,11 @@ export function Celebration({
       b.legPhase += dt * (b.speed * 0.24);
     }
 
-    if (t >= DURATION) {
+    if (endRef.current === Infinity && confettiRef.current.every((p) => p.y > height + 40)) {
+      endRef.current = t + LINGER;
+    }
+
+    if (t >= endRef.current) {
       doneRef.current = true;
       onDone();
       return;
@@ -471,7 +484,7 @@ export function Celebration({
   }, !paused && celebrationId > 0);
 
   const t = elapsedRef.current;
-  const fadeOut = t > DURATION - 1.2 ? Math.max(0, (DURATION - t) / 1.2) : 1;
+  const fadeOut = Math.min(1, Math.max(0, (endRef.current - t) / FADE));
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fadeOut }]}>

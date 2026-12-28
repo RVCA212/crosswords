@@ -138,6 +138,16 @@ test('next and back go to letters flagged by Check, and step through every word 
   assert.equal(step(puzzle, start, letters, -1).entry, puzzle.entries.at(-1));
 });
 
+test('next and back skip a full word with a flagged letter while other squares are empty', () => {
+  const puzzle = puzzles[0];
+  const [first, second, third] = puzzle.entries;
+  const letters = fill(puzzle, second.cells);
+  const flagged = [second.cells[1]];
+
+  assert.deepEqual(step(puzzle, openEntry(first, letters), letters, 1, flagged), { entry: third, cell: third.cells[0] });
+  assert.deepEqual(step(puzzle, openEntry(third, letters), letters, -1, flagged), { entry: first, cell: first.cells[0] });
+});
+
 test('toggleDirection switches between Across and Down on the same square', () => {
   const puzzle = puzzles[0];
   const entry = puzzle.groups.Across[0];

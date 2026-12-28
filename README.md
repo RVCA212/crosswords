@@ -31,6 +31,8 @@ Every release needs a higher `version` in `wylnn.json`.
 - `wylnn.json`: the game's id, name, version, icon and catalog listing.
 - `src/index.tsx`: registers the game with Wylnn.
 - `src/Game.tsx`: the game itself.
+- `assets/celebration.mp3`: the cheer for a solved puzzle, mixed from CC0 recordings on Freesound by Sadiquecat (810904),
+  JonathanHoleton (719476) and Kinoton (511788), with synthesized chimes.
 - `assets/icon.png`: the catalog icon, a square PNG of at least 256x256 pixels. Replace it with your own.
 
 Games can use React Native's core components and everything in `@wylnn/sdk`: save data, haptics,
