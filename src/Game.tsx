@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { haptics, useGamePaused, usePersistentState, useSafeAreaInsets } from '@wylnn/sdk';
+import { Celebration } from './Celebration';
 import {
   advance,
   buildWeeklySchedule,
@@ -9,22 +10,19 @@ import {
   isSolved,
   openEntry,
   selectTile,
-  step,
   toggleDirection,
   wrongCells,
 } from './crossword';
 import type { Direction, Entry, Letters, Puzzle, Selection } from './crossword';
 import { dailyPuzzleSpecs } from './puzzles';
+import { themes } from './theme';
+import type { ThemeColors, ThemeMode } from './theme';
 
 const empty: Letters = {};
 type Save = { selectedDate?: string; boards: Record<string, Letters> };
-type Overlay = 'clues' | 'restart' | null;
+type Settings = { theme: ThemeMode; autoCheck: boolean };
+type Overlay = 'clues' | 'restart' | 'settings' | null;
 
-const colors = {
-  paper: '#F8F6EE', white: '#FFFDF7', pine: '#18392E', muted: '#4F665A',
-  line: '#D6DBCD', sage: '#DFEADB', keyboard: '#E8EDE1', gold: '#F3CC78',
-  amber: '#9A6914', blush: '#F7DED6', red: '#8F3B30',
-};
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
 const sans = Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' });
 const digits = (value: number) => String(value).padStart(2, '0');
@@ -36,12 +34,21 @@ export function Game() {
   const { height, width } = useWindowDimensions();
   const [todayKey, setTodayKey] = useState(() => formatLocalDateKey(new Date()));
   const [save, setSave, loaded] = usePersistentState<Save>('crossword-weekly-v1', { boards: {} });
+  const [settings, setSettings] = usePersistentState<Settings>('crossword-settings-v1', {
+    theme: 'light',
+    autoCheck: false,
+  });
   const [cursor, setCursor] = useState<{ dateKey: string; selection: Selection } | null>(null);
   const [marks, setMarks] = useState<number[]>([]);
   const [feedback, setFeedback] = useState('');
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [clueDirection, setClueDirection] = useState<Direction>('Across');
   const [bodyHeight, setBodyHeight] = useState(0);
+  const [celebrationId, setCelebrationId] = useState(0);
+
+  const themeMode: ThemeMode = settings.theme === 'dark' ? 'dark' : 'light';
+  const theme = themes[themeMode];
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const schedule = useMemo(() => {
     const [year, month, dayOfMonth] = todayKey.split('-').map(Number);
@@ -56,6 +63,10 @@ export function Game() {
   const selection = cursor?.dateKey === day.dateKey ? cursor.selection : openEntry(puzzle.entries[0]!, letters);
   const filled = puzzle.tiles.filter((tile, cell) => tile && letters[cell]).length;
   const solved = isSolved(puzzle, letters);
+  const activeMarks = useMemo(
+    () => (settings.autoCheck ? wrongCells(puzzle, letters) : marks),
+    [settings.autoCheck, puzzle, letters, marks],
+  );
   const complete = schedule.map((item) => isSolved(item.puzzle, save.boards[item.dateKey] ?? empty));
   const allSolved = complete.every(Boolean);
   const nextDayOffset = [...complete.slice(dayIndex + 1), ...complete.slice(0, dayIndex)]
@@ -86,9 +97,11 @@ export function Game() {
     setCursor({ dateKey: day.dateKey, selection: next });
   }
 
-  function move(offset: 1 | -1) {
+  function move(offset: number) {
     if (paused || solved || !loaded) return;
-    select(step(puzzle, selection, letters, offset, marks));
+    const at = puzzle.entries.indexOf(selection.entry);
+    const next = (at + offset + puzzle.entries.length) % puzzle.entries.length;
+    select(openEntry(puzzle.entries[next]!, letters));
     haptics.selection();
   }
 
@@ -106,22 +119,32 @@ export function Game() {
     setMarks([]);
     setFeedback('');
     setOverlay(null);
+    setCelebrationId(0);
     setSave((previous) => ({ ...previous, selectedDate: target.dateKey }));
     haptics.selection();
   }
 
-  function storeBoard(next: Letters, nextSelection: Selection, changed: number) {
+  function storeBoard(next: Letters, nextSelection: Selection, changed: number, typedLetter?: string) {
+    const wasSolved = solved;
+    const nowSolved = isSolved(puzzle, next);
     setSave((previous) => ({ ...previous, boards: { ...previous.boards, [day.dateKey]: next } }));
     select(nextSelection);
     setMarks((previous) => previous.filter((cell) => cell !== changed));
     setFeedback('');
-    if (isSolved(puzzle, next)) haptics.notify('success');
+    if (!wasSolved && nowSolved) {
+      setCelebrationId((id) => id + 1);
+    } else if (settings.autoCheck && typedLetter) {
+      const tile = puzzle.tiles[changed];
+      if (tile && tile.answer !== typedLetter) {
+        haptics.notify('warning');
+      }
+    }
   }
 
   function type(letter: string) {
     if (paused || solved || !loaded) return;
     const next = { ...letters, [selection.cell]: letter };
-    storeBoard(next, advance(puzzle, selection, next), selection.cell);
+    storeBoard(next, advance(puzzle, selection, next), selection.cell, letter);
   }
 
   function backspace() {
@@ -145,6 +168,22 @@ export function Game() {
     setMarks([]);
     setFeedback('');
     setOverlay(null);
+    setCelebrationId(0);
+  }
+
+  function setThemeMode(mode: ThemeMode) {
+    setSettings((previous) => ({ ...previous, theme: mode }));
+    haptics.selection();
+  }
+
+  function toggleAutoCheck() {
+    setSettings((previous) => {
+      const nextAutoCheck = !previous.autoCheck;
+      if (!nextAutoCheck) setMarks([]);
+      return { ...previous, autoCheck: nextAutoCheck };
+    });
+    setFeedback('');
+    haptics.selection();
   }
 
   return (
@@ -159,6 +198,15 @@ export function Game() {
             <Text style={styles.brandKicker}>7-DAY EXPERT CHALLENGE</Text>
             <Text accessibilityRole="header" style={styles.brandTitle}>Crosswords</Text>
           </View>
+          <Pressable
+            testID="settings-button"
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => { setOverlay('settings'); haptics.selection(); }}
+            style={({ pressed }) => [styles.gearButton, pressed && styles.pressed]}
+          >
+            <GearIcon color={theme.pine} innerColor={theme.smallButton} />
+          </Pressable>
         </View>
 
         <View style={[styles.dayWrap, { marginHorizontal: side }]} accessibilityRole="tablist">
@@ -198,13 +246,10 @@ export function Game() {
                 <Text accessibilityRole="header" style={[styles.puzzleTitle, compact && styles.puzzleTitleCompact]}>{puzzle.title}</Text>
                 <Text style={styles.subtitle}>{puzzle.subtitle}</Text>
               </View>
-              <View accessible accessibilityLabel={`${filled} of ${puzzle.total} squares filled`} style={styles.meter}>
-                <Text style={styles.meterNumber}>{filled}<Text style={styles.meterTotal}> / {puzzle.total}</Text></Text>
-                <View style={styles.meterTrack}><View style={[styles.meterFill, { width: `${filled / puzzle.total * 100}%` }]} /></View>
-              </View>
             </View>
 
-            <Board puzzle={puzzle} selection={selection} letters={letters} marks={marks} size={cellSize} solved={solved}
+            <Board puzzle={puzzle} selection={selection} letters={letters} marks={activeMarks} size={cellSize} solved={solved}
+              styles={styles}
               onPick={(cell) => {
                 if (paused || solved || !loaded) return;
                 select(selectTile(puzzle, selection, cell));
@@ -221,7 +266,7 @@ export function Game() {
               </View>
             ) : (
               <View style={styles.clueCard}>
-                <Arrow direction={-1} onPress={() => move(-1)} />
+                <Arrow direction={-1} onPress={() => move(-1)} styles={styles} />
                 <Pressable
                   testID="active-clue-button"
                   accessibilityRole="button"
@@ -234,13 +279,13 @@ export function Game() {
                   style={({ pressed }) => [styles.clueContent, pressed && styles.clueContentPressed]}>
                   <Text testID="active-clue" style={styles.clueText}>{selection.entry.clue}</Text>
                 </Pressable>
-                <Arrow direction={1} onPress={() => move(1)} />
+                <Arrow direction={1} onPress={() => move(1)} styles={styles} />
               </View>
             )}
 
             {solved ? (
               <View style={styles.winActions}>
-                <SmallButton label="Play again" onPress={() => setOverlay('restart')} />
+                <SmallButton label="Play again" onPress={() => setOverlay('restart')} styles={styles} />
                 {!allSolved && nextDayOffset >= 0 && (
                   <Pressable accessibilityRole="button" onPress={() => chooseDay((dayIndex + nextDayOffset + 1) % schedule.length)}
                     style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
@@ -250,18 +295,35 @@ export function Game() {
               </View>
             ) : (
               <View style={styles.toolbar}>
-                <SmallButton label="All clues" onPress={() => { setClueDirection(selection.entry.direction); setOverlay('clues'); }} />
-                <Text accessibilityLiveRegion="polite" style={[styles.feedback, marks.length > 0 && styles.feedbackError]}>
-                  {marks.length ? `${marks.length} ${marks.length === 1 ? 'letter' : 'letters'} to revisit.` : feedback || (filled === puzzle.total ? 'Grid full! Check for letters to revisit.' : 'Tap the clue or gold square to switch direction.')}
+                <SmallButton label="All clues" onPress={() => { setClueDirection(selection.entry.direction); setOverlay('clues'); }} styles={styles} />
+                <Text accessibilityLiveRegion="polite" style={[styles.feedback, activeMarks.length > 0 && styles.feedbackError]}>
+                  {activeMarks.length
+                    ? `${activeMarks.length} ${activeMarks.length === 1 ? 'letter' : 'letters'} to revisit.`
+                    : feedback || (filled === puzzle.total
+                      ? (settings.autoCheck ? 'Grid full!' : 'Grid full! Check for letters to revisit.')
+                      : 'Tap the clue or gold square to switch direction.')}
                 </Text>
-                <SmallButton label="Check" onPress={check} />
+                {settings.autoCheck ? (
+                  <SmallButton label="Auto ✓" onPress={() => { setOverlay('settings'); haptics.selection(); }} styles={styles} active />
+                ) : (
+                  <SmallButton label="Check" onPress={check} styles={styles} />
+                )}
               </View>
             )}
           </ScrollView>
         </View>
 
-        {!solved && <Keyboard compact={compact} onLetter={type} onErase={backspace} onNext={() => move(1)} />}
+        {!solved && <Keyboard compact={compact} onLetter={type} onErase={backspace} onNext={() => move(1)} styles={styles} />}
       </View>
+
+      {celebrationId > 0 && (
+        <Celebration
+          celebrationId={celebrationId}
+          width={width}
+          height={height}
+          onDone={() => setCelebrationId(0)}
+        />
+      )}
 
       {overlay && (
         <View style={styles.overlay} accessibilityViewIsModal>
@@ -269,10 +331,16 @@ export function Game() {
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <View style={styles.sheetTitles}>
-                <Text style={styles.brandKicker}>{puzzle.dayShort.toUpperCase()}, {day.dateLabel.toUpperCase()}  ·  DAY {digits(dayIndex + 1)} / {digits(schedule.length)}</Text>
-                <Text accessibilityRole="header" style={styles.sheetTitle}>{overlay === 'clues' ? 'All clues' : 'Play again?'}</Text>
+                <Text style={styles.brandKicker}>
+                  {overlay === 'settings'
+                    ? 'PREFERENCES'
+                    : `${puzzle.dayShort.toUpperCase()}, ${day.dateLabel.toUpperCase()}  ·  DAY ${digits(dayIndex + 1)} / ${digits(schedule.length)}`}
+                </Text>
+                <Text accessibilityRole="header" style={styles.sheetTitle}>
+                  {overlay === 'clues' ? 'All clues' : overlay === 'settings' ? 'Settings' : 'Play again?'}
+                </Text>
               </View>
-              <SmallButton label="Close" onPress={() => setOverlay(null)} />
+              <SmallButton label="Close" onPress={() => setOverlay(null)} styles={styles} />
             </View>
             {overlay === 'clues' ? (
               <>
@@ -297,6 +365,50 @@ export function Game() {
                   ))}
                 </ScrollView>
               </>
+            ) : overlay === 'settings' ? (
+              <View style={styles.settingsBody}>
+                <View style={styles.settingSection}>
+                  <Text style={styles.settingLabel}>Theme</Text>
+                  <View style={styles.directionTabs}>
+                    {([
+                      { id: 'light', label: 'Light' },
+                      { id: 'dark', label: 'Dark' },
+                    ] as const).map((option) => (
+                      <Pressable
+                        key={option.id}
+                        testID={`theme-${option.id}`}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: themeMode === option.id }}
+                        style={[styles.directionTab, themeMode === option.id && styles.directionTabActive]}
+                        onPress={() => setThemeMode(option.id)}
+                      >
+                        <Text style={[styles.directionLabel, themeMode === option.id && styles.directionLabelActive]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+
+                <Pressable
+                  testID="auto-check-toggle"
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: settings.autoCheck }}
+                  accessibilityLabel="Auto-check letters"
+                  onPress={toggleAutoCheck}
+                  style={({ pressed }) => [styles.settingToggleRow, pressed && styles.pressed]}
+                >
+                  <View style={styles.settingToggleText}>
+                    <Text style={styles.settingLabel}>Auto-check letters</Text>
+                    <Text style={styles.settingDescription}>
+                      Automatically highlights wrong letters as you type.
+                    </Text>
+                  </View>
+                  <View style={[styles.toggleTrack, settings.autoCheck && styles.toggleTrackOn]}>
+                    <View style={[styles.toggleThumb, settings.autoCheck && styles.toggleThumbOn]} />
+                  </View>
+                </Pressable>
+              </View>
             ) : (
               <>
                 <Text style={styles.restartCopy}>This clears the letters in this day’s puzzle. Your other days stay as they are.</Text>
@@ -312,8 +424,49 @@ export function Game() {
   );
 }
 
-function Board({ puzzle, selection, letters, marks, size, solved, onPick }: {
-  puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; size: number; solved: boolean; onPick: (cell: number) => void;
+type Styles = ReturnType<typeof createStyles>;
+
+function GearIcon({ color, innerColor }: { color: string; innerColor: string }) {
+  return (
+    <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }} accessible={false}>
+      {[0, 45, 90, 135].map((deg) => (
+        <View
+          key={deg}
+          style={{
+            position: 'absolute',
+            width: 4,
+            height: 18,
+            borderRadius: 1.5,
+            backgroundColor: color,
+            transform: [{ rotate: `${deg}deg` }],
+          }}
+        />
+      ))}
+      <View
+        style={{
+          width: 13,
+          height: 13,
+          borderRadius: 6.5,
+          backgroundColor: color,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: 5.5,
+            height: 5.5,
+            borderRadius: 2.75,
+            backgroundColor: innerColor,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+function Board({ puzzle, selection, letters, marks, size, solved, styles, onPick }: {
+  puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; size: number; solved: boolean; styles: Styles; onPick: (cell: number) => void;
 }) {
   return (
     <View style={styles.boardFrame}>
@@ -329,9 +482,15 @@ function Board({ puzzle, selection, letters, marks, size, solved, onPick }: {
                 accessibilityState={{ selected: current, disabled: solved }}
                 accessibilityLabel={`${tile.number ? `Number ${tile.number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letters[cell] || 'empty'}${marked ? ', incorrect' : ''}`}
                 style={[styles.tile, { width: size, height: size }, inEntry && styles.tileInEntry, solved && styles.tileSolved, current && styles.tileCurrent, marked && styles.tileWrong, marked && current && styles.tileWrongCurrent]}>
-                {tile.number !== undefined && <Text allowFontScaling={false} style={[styles.tileNumber, { fontSize: size < 35 ? 9 : 11 }]}>{tile.number}</Text>}
+                {tile.number !== undefined && (
+                  <Text allowFontScaling={false} style={[styles.tileNumber, { fontSize: size < 35 ? 9 : 11 }, current && !marked && styles.tileCurrentText]}>
+                    {tile.number}
+                  </Text>
+                )}
                 {letters[cell] ? (
-                  <Text allowFontScaling={false} style={[styles.tileLetter, { fontSize: Math.round(size * 0.48) }, marked && styles.feedbackError]}>{letters[cell]}</Text>
+                  <Text allowFontScaling={false} style={[styles.tileLetter, { fontSize: Math.round(size * 0.48) }, current && !marked && styles.tileCurrentText, marked && styles.feedbackError, marked && current && styles.tileWrongCurrentText]}>
+                    {letters[cell]}
+                  </Text>
                 ) : null}
                 {marked && <View style={styles.errorMark} />}
               </Pressable>
@@ -343,7 +502,7 @@ function Board({ puzzle, selection, letters, marks, size, solved, onPick }: {
   );
 }
 
-function Arrow({ direction, onPress }: { direction: -1 | 1; onPress: () => void }) {
+function Arrow({ direction, onPress, styles }: { direction: -1 | 1; onPress: () => void; styles: Styles }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={direction < 0 ? 'Previous clue' : 'Next clue'} onPress={onPress}
       style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
@@ -352,30 +511,30 @@ function Arrow({ direction, onPress }: { direction: -1 | 1; onPress: () => void 
   );
 }
 
-function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
+function SmallButton({ label, onPress, styles, active }: { label: string; onPress: () => void; styles: Styles; active?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}>
-      <Text style={styles.smallButtonLabel}>{label}</Text>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.smallButton, active && styles.smallButtonActive, pressed && styles.pressed]}>
+      <Text style={[styles.smallButtonLabel, active && styles.smallButtonLabelActive]}>{label}</Text>
     </Pressable>
   );
 }
 
-function Keyboard({ compact, onLetter, onErase, onNext }: { compact: boolean; onLetter: (letter: string) => void; onErase: () => void; onNext: () => void }) {
+function Keyboard({ compact, onLetter, onErase, onNext, styles }: { compact: boolean; onLetter: (letter: string) => void; onErase: () => void; onNext: () => void; styles: Styles }) {
   const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   return (
     <View style={[styles.keyboard, compact && styles.keyboardCompact]}>
       {rows.map((row, index) => (
         <View key={row} style={[styles.keyRow, index === 1 && styles.middleKeyRow]}>
-          {index === 2 && <Key label="›" name="Next clue" action onPress={onNext} compact={compact} />}
-          {Array.from(row, (letter) => <Key key={letter} label={letter} onPress={() => onLetter(letter)} compact={compact} />)}
-          {index === 2 && <Key label="⌫" name="Delete letter" action onPress={onErase} compact={compact} />}
+          {index === 2 && <Key label="›" name="Next clue" action onPress={onNext} compact={compact} styles={styles} />}
+          {Array.from(row, (letter) => <Key key={letter} label={letter} onPress={() => onLetter(letter)} compact={compact} styles={styles} />)}
+          {index === 2 && <Key label="⌫" name="Delete letter" action onPress={onErase} compact={compact} styles={styles} />}
         </View>
       ))}
     </View>
   );
 }
 
-function Key({ label, name, onPress, action, compact }: { label: string; name?: string; onPress: () => void; action?: boolean; compact: boolean }) {
+function Key({ label, name, onPress, action, compact, styles }: { label: string; name?: string; onPress: () => void; action?: boolean; compact: boolean; styles: Styles }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} testID={action ? undefined : `key-${label}`} onPress={onPress}
       style={({ pressed }) => [styles.key, compact && styles.keyCompact, action && styles.keyAction, pressed && styles.keyPressed]}>
@@ -384,108 +543,120 @@ function Key({ label, name, onPress, action, compact }: { label: string; name?: 
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
-  main: { flex: 1, width: '100%', maxWidth: 500, alignSelf: 'center' },
-  masthead: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 6, paddingBottom: 10, marginRight: 56 },
-  mastheadCompact: { paddingTop: 3, paddingBottom: 6 },
-  mark: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.pine, justifyContent: 'center', alignItems: 'center', gap: 2 },
-  markRow: { flexDirection: 'row', gap: 2 },
-  markCream: { width: 7, height: 7, backgroundColor: colors.white, borderRadius: 1 },
-  markGold: { width: 7, height: 7, backgroundColor: colors.gold, borderRadius: 1 },
-  markEmpty: { width: 7, height: 7 },
-  brand: { flexShrink: 1 },
-  brandKicker: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.65 },
-  brandTitle: { fontFamily: serif, fontSize: 27, lineHeight: 31, fontWeight: '700', color: colors.pine },
-  dayWrap: { flexDirection: 'row', gap: 3, backgroundColor: '#EBEEE4', borderRadius: 14, padding: 4 },
-  dayTab: { flex: 1, minHeight: 48, paddingVertical: 4, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 10 },
-  dayTabCompact: { minHeight: 44, paddingVertical: 3 },
-  dayTabToday: { backgroundColor: '#F5F0DF', borderWidth: 1, borderColor: '#DEC484' },
-  dayTabSolved: { backgroundColor: '#E1ECDC' },
-  dayTabActive: { backgroundColor: colors.pine },
-  dayShort: { fontFamily: sans, fontWeight: '800', fontSize: 9, letterSpacing: 0.4, color: colors.muted, includeFontPadding: false },
-  dayShortToday: { color: colors.amber },
-  dayShortActive: { color: '#C6D6C7' },
-  dayNum: { fontFamily: sans, fontVariant: ['tabular-nums'], fontWeight: '800', fontSize: 13, color: colors.pine, includeFontPadding: false },
-  dayNumSolved: { color: '#2B684A' },
-  dayNumActive: { color: colors.white },
-  dayNumActiveSolved: { color: colors.gold },
-  todayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#C98F1E' },
-  todayDotActive: { backgroundColor: colors.gold },
-  todayDotHidden: { opacity: 0 },
-  body: { flex: 1 },
-  bodyContent: { paddingTop: 12, paddingBottom: 5, gap: 10 },
-  bodyCompact: { paddingTop: 8, gap: 7 },
-  puzzleHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  puzzleIntro: { flex: 1 },
-  dayMeta: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 10, letterSpacing: 1.1, marginBottom: 1 },
-  dayMetaToday: { color: colors.amber },
-  puzzleTitle: { fontFamily: serif, fontSize: 24, fontWeight: '700', color: colors.pine },
-  puzzleTitleCompact: { fontSize: 21 },
-  subtitle: { fontFamily: sans, fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
-  meter: { gap: 5, minWidth: 55, alignItems: 'stretch' },
-  meterNumber: { fontFamily: sans, textAlign: 'right', fontSize: 12, fontWeight: '800', color: colors.pine, fontVariant: ['tabular-nums'] },
-  meterTotal: { color: colors.muted, fontWeight: '600' },
-  meterTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
-  meterFill: { height: 4, borderRadius: 2, backgroundColor: '#518365' },
-  boardFrame: { alignSelf: 'center', backgroundColor: colors.pine, padding: 1, borderRadius: 4, overflow: 'hidden' },
-  boardRow: { flexDirection: 'row' },
-  tile: { backgroundColor: colors.white, borderWidth: 0.5, borderColor: colors.pine, justifyContent: 'center', alignItems: 'center' },
-  tileInEntry: { backgroundColor: colors.sage },
-  tileCurrent: { backgroundColor: colors.gold },
-  tileSolved: { backgroundColor: '#EDF3E6' },
-  tileWrong: { backgroundColor: colors.blush },
-  tileWrongCurrent: { backgroundColor: '#F0B6A7' },
-  tileNumber: { fontFamily: sans, position: 'absolute', left: 3, top: 1, color: colors.pine, fontWeight: '600', includeFontPadding: false },
-  tileLetter: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
-  errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
-  clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 70, borderRadius: 13, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.white },
-  clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, marginVertical: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 9 },
-  clueContentPressed: { backgroundColor: '#EDF2E6', opacity: 0.85 },
-  clueText: { fontFamily: sans, color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
-  arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
-  arrowGlyph: { fontFamily: sans, color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginTop: -4 },
-  smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#EDF0E6' },
-  smallButtonLabel: { fontFamily: sans, color: colors.pine, fontSize: 12, fontWeight: '800' },
-  feedback: { fontFamily: sans, flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, lineHeight: 14 },
-  feedbackError: { color: colors.red },
-  keyboard: { backgroundColor: colors.keyboard, borderTopWidth: 1, borderColor: colors.line, gap: 5, paddingHorizontal: 6, paddingTop: 8, paddingBottom: 5 },
-  keyboardCompact: { paddingTop: 5, paddingBottom: 3, gap: 4 },
-  keyRow: { flexDirection: 'row', gap: 4 },
-  middleKeyRow: { marginHorizontal: '4.8%' },
-  key: { flex: 1, minHeight: 43, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderRadius: 7, borderBottomWidth: 2, borderColor: '#C8D2C4' },
-  keyCompact: { minHeight: 37 },
-  keyAction: { flex: 1.45, backgroundColor: '#CFDECC' },
-  keyPressed: { backgroundColor: colors.gold },
-  keyLabel: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
-  keyActionLabel: { fontSize: 21 },
-  pressed: { opacity: 0.64 },
-  winCard: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 13, backgroundColor: colors.pine, borderRadius: 13 },
-  winBadge: { width: 37, height: 37, borderRadius: 19, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  winBadgeText: { fontFamily: sans, color: colors.pine, fontSize: 21, fontWeight: '800' },
-  winText: { flex: 1 },
-  winTitle: { color: colors.white, fontFamily: serif, fontSize: 22, fontWeight: '700' },
-  winCopy: { fontFamily: sans, color: colors.sage, fontSize: 13, marginTop: 2 },
-  winActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  primaryButton: { backgroundColor: colors.pine, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 14, minHeight: 44 },
-  primaryLabel: { fontFamily: sans, fontSize: 14, fontWeight: '800', color: colors.white },
-  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#142B22A6', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 55 },
-  sheet: { backgroundColor: colors.paper, borderRadius: 19, padding: 17, width: '100%', maxWidth: 440, maxHeight: '84%' },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 9 },
-  sheetTitles: { flex: 1 },
-  sheetTitle: { fontFamily: serif, fontSize: 28, fontWeight: '700', color: colors.pine },
-  directionTabs: { flexDirection: 'row', gap: 6, paddingBottom: 9 },
-  directionTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.keyboard, borderRadius: 8 },
-  directionTabActive: { backgroundColor: colors.pine },
-  directionLabel: { fontFamily: sans, fontSize: 13, fontWeight: '800', color: colors.pine },
-  directionLabelActive: { color: colors.white },
-  clueList: { flexGrow: 0, flexShrink: 1 },
-  clueRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 7, minHeight: 43, borderBottomWidth: 1, borderColor: colors.line },
-  clueRowActive: { backgroundColor: colors.sage, borderRadius: 6 },
-  rowNumber: { fontFamily: sans, width: 23, color: colors.pine, fontSize: 12, fontWeight: '800' },
-  rowClue: { fontFamily: sans, flex: 1, color: colors.pine, fontSize: 14, lineHeight: 19 },
-  rowLength: { fontFamily: sans, color: colors.muted, fontSize: 12, fontWeight: '600' },
-  restartCopy: { fontFamily: sans, color: colors.muted, fontSize: 15, lineHeight: 21 },
-  restartButton: { marginTop: 16, alignSelf: 'stretch' },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.paper },
+    main: { flex: 1, width: '100%', maxWidth: 500, alignSelf: 'center' },
+    masthead: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 6, paddingBottom: 10, marginRight: 56 },
+    mastheadCompact: { paddingTop: 3, paddingBottom: 6 },
+    mark: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.markBg, justifyContent: 'center', alignItems: 'center', gap: 2 },
+    markRow: { flexDirection: 'row', gap: 2 },
+    markCream: { width: 7, height: 7, backgroundColor: colors.markCream, borderRadius: 1 },
+    markGold: { width: 7, height: 7, backgroundColor: colors.gold, borderRadius: 1 },
+    markEmpty: { width: 7, height: 7 },
+    brand: { flex: 1, flexShrink: 1 },
+    brandKicker: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.65 },
+    brandTitle: { fontFamily: serif, fontSize: 27, lineHeight: 31, fontWeight: '700', color: colors.pine },
+    gearButton: { width: 38, height: 38, borderRadius: 11, backgroundColor: colors.smallButton, alignItems: 'center', justifyContent: 'center' },
+    dayWrap: { flexDirection: 'row', gap: 3, backgroundColor: colors.dayWrap, borderRadius: 14, padding: 4 },
+    dayTab: { flex: 1, minHeight: 48, paddingVertical: 4, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 10 },
+    dayTabCompact: { minHeight: 44, paddingVertical: 3 },
+    dayTabToday: { backgroundColor: colors.dayTabToday, borderWidth: 1, borderColor: colors.dayTabTodayBorder },
+    dayTabSolved: { backgroundColor: colors.dayTabSolved },
+    dayTabActive: { backgroundColor: colors.activeTabBg },
+    dayShort: { fontFamily: sans, fontWeight: '800', fontSize: 9, letterSpacing: 0.4, color: colors.muted, includeFontPadding: false },
+    dayShortToday: { color: colors.amber },
+    dayShortActive: { color: colors.dayShortActive },
+    dayNum: { fontFamily: sans, fontVariant: ['tabular-nums'], fontWeight: '800', fontSize: 13, color: colors.pine, includeFontPadding: false },
+    dayNumSolved: { color: colors.dayNumSolved },
+    dayNumActive: { color: colors.activeTabText },
+    dayNumActiveSolved: { color: colors.activeTabSolvedText },
+    todayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.todayDot },
+    todayDotActive: { backgroundColor: colors.todayDotActive },
+    todayDotHidden: { opacity: 0 },
+    body: { flex: 1 },
+    bodyContent: { paddingTop: 12, paddingBottom: 5, gap: 10 },
+    bodyCompact: { paddingTop: 8, gap: 7 },
+    puzzleHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    puzzleIntro: { flex: 1 },
+    dayMeta: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 10, letterSpacing: 1.1, marginBottom: 1 },
+    dayMetaToday: { color: colors.amber },
+    puzzleTitle: { fontFamily: serif, fontSize: 24, fontWeight: '700', color: colors.pine },
+    puzzleTitleCompact: { fontSize: 21 },
+    subtitle: { fontFamily: sans, fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
+    boardFrame: { alignSelf: 'center', backgroundColor: colors.boardFrame, padding: 1, borderRadius: 4, overflow: 'hidden' },
+    boardRow: { flexDirection: 'row' },
+    tile: { backgroundColor: colors.white, borderWidth: 0.5, borderColor: colors.tileBorder, justifyContent: 'center', alignItems: 'center' },
+    tileInEntry: { backgroundColor: colors.sage },
+    tileCurrent: { backgroundColor: colors.gold },
+    tileSolved: { backgroundColor: colors.tileSolved },
+    tileWrong: { backgroundColor: colors.blush },
+    tileWrongCurrent: { backgroundColor: colors.blushCurrent },
+    tileNumber: { fontFamily: sans, position: 'absolute', left: 3, top: 1, color: colors.pine, fontWeight: '600', includeFontPadding: false },
+    tileLetter: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, paddingTop: 4, fontWeight: '700', includeFontPadding: false },
+    tileCurrentText: { color: colors.tileCurrentText },
+    tileWrongCurrentText: { color: colors.tileWrongCurrentText },
+    errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
+    clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 70, borderRadius: 13, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.white },
+    clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, marginVertical: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 9 },
+    clueContentPressed: { backgroundColor: colors.cluePressed, opacity: 0.85 },
+    clueText: { fontFamily: sans, color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+    arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
+    arrowGlyph: { fontFamily: sans, color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
+    toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginTop: -4 },
+    smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: colors.smallButton },
+    smallButtonActive: { backgroundColor: colors.sage, borderWidth: 1, borderColor: colors.line },
+    smallButtonLabel: { fontFamily: sans, color: colors.pine, fontSize: 12, fontWeight: '800' },
+    smallButtonLabelActive: { color: colors.pine },
+    feedback: { fontFamily: sans, flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, lineHeight: 14 },
+    feedbackError: { color: colors.red },
+    keyboard: { backgroundColor: colors.keyboard, borderTopWidth: 1, borderColor: colors.line, gap: 5, paddingHorizontal: 6, paddingTop: 8, paddingBottom: 5 },
+    keyboardCompact: { paddingTop: 5, paddingBottom: 3, gap: 4 },
+    keyRow: { flexDirection: 'row', gap: 4 },
+    middleKeyRow: { marginHorizontal: '4.8%' },
+    key: { flex: 1, minHeight: 43, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderRadius: 7, borderBottomWidth: 2, borderColor: colors.keyBorder },
+    keyCompact: { minHeight: 37 },
+    keyAction: { flex: 1.45, backgroundColor: colors.keyAction },
+    keyPressed: { backgroundColor: colors.gold },
+    keyLabel: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
+    keyActionLabel: { fontSize: 21 },
+    pressed: { opacity: 0.64 },
+    winCard: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 13, backgroundColor: colors.winCardBg, borderRadius: 13 },
+    winBadge: { width: 37, height: 37, borderRadius: 19, backgroundColor: colors.winBadgeBg, alignItems: 'center', justifyContent: 'center' },
+    winBadgeText: { fontFamily: sans, color: colors.winBadgeText, fontSize: 21, fontWeight: '800' },
+    winText: { flex: 1 },
+    winTitle: { color: colors.winCardTitle, fontFamily: serif, fontSize: 22, fontWeight: '700' },
+    winCopy: { fontFamily: sans, color: colors.winCardCopy, fontSize: 13, marginTop: 2 },
+    winActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+    primaryButton: { backgroundColor: colors.primaryBtnBg, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 14, minHeight: 44 },
+    primaryLabel: { fontFamily: sans, fontSize: 14, fontWeight: '800', color: colors.primaryBtnText },
+    overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.overlay, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 55 },
+    sheet: { backgroundColor: colors.paper, borderRadius: 19, padding: 17, width: '100%', maxWidth: 440, maxHeight: '84%' },
+    sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 9 },
+    sheetTitles: { flex: 1 },
+    sheetTitle: { fontFamily: serif, fontSize: 28, fontWeight: '700', color: colors.pine },
+    directionTabs: { flexDirection: 'row', gap: 6, paddingBottom: 9 },
+    directionTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.keyboard, borderRadius: 8 },
+    directionTabActive: { backgroundColor: colors.activeTabBg },
+    directionLabel: { fontFamily: sans, fontSize: 13, fontWeight: '800', color: colors.pine },
+    directionLabelActive: { color: colors.activeTabText },
+    clueList: { flexGrow: 0, flexShrink: 1 },
+    clueRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 7, minHeight: 43, borderBottomWidth: 1, borderColor: colors.line },
+    clueRowActive: { backgroundColor: colors.sage, borderRadius: 6 },
+    rowNumber: { fontFamily: sans, width: 23, color: colors.pine, fontSize: 12, fontWeight: '800' },
+    rowClue: { fontFamily: sans, flex: 1, color: colors.pine, fontSize: 14, lineHeight: 19 },
+    rowLength: { fontFamily: sans, color: colors.muted, fontSize: 12, fontWeight: '600' },
+    restartCopy: { fontFamily: sans, color: colors.muted, fontSize: 15, lineHeight: 21 },
+    restartButton: { marginTop: 16, alignSelf: 'stretch' },
+    settingsBody: { gap: 14, paddingTop: 2 },
+    settingSection: { gap: 8 },
+    settingLabel: { fontFamily: sans, fontSize: 15, fontWeight: '700', color: colors.pine },
+    settingDescription: { fontFamily: sans, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 2 },
+    settingToggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+    settingToggleText: { flex: 1 },
+    toggleTrack: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.toggleTrackOff, padding: 3, justifyContent: 'center' },
+    toggleTrackOn: { backgroundColor: colors.toggleTrackOn },
+    toggleThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.toggleThumb },
+    toggleThumbOn: { alignSelf: 'flex-end' },
+  });
+}
