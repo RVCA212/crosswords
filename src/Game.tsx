@@ -359,7 +359,7 @@ export function Game() {
               <ScrollView style={styles.settings} showsVerticalScrollIndicator={false} alwaysBounceVertical={false} contentContainerStyle={styles.settingsBody}>
                 <Choice label="Look" name="look" value={look} onChoose={setLook} styles={styles}
                   options={[{ id: '3d', label: '3D' }, { id: '2d', label: '2D' }]} />
-                <VibeChoice value={themeMode} onChoose={setThemeMode} styles={styles} />
+                <VibeChoice value={themeMode} onChoose={setThemeMode} emojiSize={width < 350 ? 13 : 18} styles={styles} />
 
                 <Pressable
                   testID="auto-check-toggle"
@@ -427,12 +427,12 @@ function Choice<T extends string>({ label, name, value, options, onChoose, style
 const SAMPLE = ['A', 'B', 'C'];
 
 /** Every vibe as a card in its own colors. */
-function VibeChoice({ value, onChoose, styles }: { value: ThemeMode; onChoose: (id: ThemeMode) => void; styles: Styles }) {
+function VibeChoice({ value, onChoose, emojiSize, styles }: { value: ThemeMode; onChoose: (id: ThemeMode) => void; emojiSize: number; styles: Styles }) {
   return (
     <View style={styles.settingSection}>
       <Text style={styles.settingLabel}>Vibe</Text>
       <View style={styles.vibes}>
-        {vibes.map(({ id, label }) => {
+        {vibes.map(({ id, label, emojis }) => {
           const colors = themes[id];
           const chosen = id === value;
           return (
@@ -452,7 +452,7 @@ function VibeChoice({ value, onChoose, styles }: { value: ThemeMode; onChoose: (
                   </View>
                 ))}
               </View>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.vibeLabel, { color: colors.pine }]}>{label}</Text>
+              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.vibeEmojis, { fontSize: emojiSize }]}>{emojis}</Text>
             </Pressable>
           );
         })}
@@ -688,7 +688,9 @@ function Key({ label, name, onPress, action, styles }: { label: string; name?: s
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} testID={action ? undefined : `key-${label}`} onPress={onPress}
       style={({ pressed }) => [styles.key, action && styles.keyAction, pressed && styles.keyPressed]}>
-      <Text allowFontScaling={false} style={[styles.keyLabel, action && styles.keyActionLabel]}>{label}</Text>
+      {({ pressed }) => (
+        <Text allowFontScaling={false} style={[styles.keyLabel, action && styles.keyActionLabel, pressed && styles.tileCurrentText]}>{label}</Text>
+      )}
     </Pressable>
   );
 }
@@ -807,7 +809,7 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     vibeBoard: { flexDirection: 'row', gap: 1, padding: 1, borderRadius: 3 },
     vibeSquare: { width: 14, height: 17, alignItems: 'center', justifyContent: 'center' },
     vibeLetter: { fontFamily: sans, width: '100%', textAlign: 'center', fontSize: 10, fontWeight: '700', includeFontPadding: false },
-    vibeLabel: { fontFamily: sans, flex: 1, fontSize: 12.5, fontWeight: '800' },
+    vibeEmojis: { flex: 1, textAlign: 'center' },
     settingToggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
     settingToggleText: { flex: 1 },
     toggleTrack: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.toggleTrackOff, padding: 3, justifyContent: 'center' },

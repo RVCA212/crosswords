@@ -273,6 +273,16 @@ test('the sides of the blocks cover every square once, and the board fits its pa
   }
 });
 
+test('every vibe shows as three emojis that no other vibe has', () => {
+  const emojis = vibes.flatMap(({ emojis }) => {
+    const parts = [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(emojis)].map(({ segment }) => segment);
+    assert.equal(parts.length, 3, emojis);
+    for (const part of parts) assert.match(part, /^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)$/u);
+    return parts;
+  });
+  assert.equal(new Set(emojis).size, emojis.length);
+});
+
 /** How well two colors stand apart, from 1 (the same) to 21 (black and white), as WCAG defines it. */
 function contrast(...colors) {
   const [light, dark] = colors.map((color) => {
@@ -307,7 +317,7 @@ for (const { id, label } of vibes) {
         assert.ok(ratio >= 4.1, `${color} on ${background} is ${ratio.toFixed(2)}`);
       }
     }
-    for (const [one, other] of [['white', 'sage'], ['sage', 'gold'], ['white', 'gold'], ['gold', 'boardFrame']]) {
+    for (const [one, other] of [['white', 'sage'], ['sage', 'gold'], ['white', 'gold'], ['gold', 'boardFrame'], ['toggleThumb', 'toggleTrackOn']]) {
       const ratio = contrast(colors[one], colors[other]);
       assert.ok(ratio >= 1.2, `${one} next to ${other} is ${ratio.toFixed(2)}`);
     }

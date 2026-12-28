@@ -1,13 +1,13 @@
-/** The vibes that players choose from, in the order that Settings shows them. */
+/** The vibes that players choose from, in the order that Settings shows them: as emojis, with a name for screen readers. */
 export const vibes = [
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'wylnn', label: 'Wylnn' },
-  { id: 'boyish', label: 'Boyish' },
-  { id: 'girlish', label: 'Girlish' },
-  { id: 'nature', label: 'Nature' },
-  { id: 'cyberpunk', label: 'Cyberpunk' },
-  { id: 'mono', label: 'Monochrome' },
+  { id: 'light', label: 'Light', emojis: '☀️🌼📖' },
+  { id: 'dark', label: 'Dark', emojis: '🌙🦉⭐' },
+  { id: 'wylnn', label: 'Wylnn', emojis: '👾💜✨' },
+  { id: 'boyish', label: 'Boyish', emojis: '🚀⚽🦖' },
+  { id: 'girlish', label: 'Girlish', emojis: '🎀🌸💖' },
+  { id: 'nature', label: 'Nature', emojis: '🌳🍄🌻' },
+  { id: 'cyberpunk', label: 'Cyberpunk', emojis: '🤖⚡🌃' },
+  { id: 'mono', label: 'Monochrome', emojis: '🐼🎹🏁' },
 ] as const;
 
 export type ThemeMode = (typeof vibes)[number]['id'];
@@ -376,15 +376,19 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     frame: '#04010C', grid: '#1794AD', slab: '#12B5D1',
     confetti: ['#FF2E9A', '#22E6FF', '#FCEE21', '#3DFFB0', '#9D4DFF', '#FFFFFF'],
   }),
-  // Shades of gray, with a red pen for mistakes.
-  mono: vibe({
-    dark: false,
-    paper: '#F4F4F4', card: '#FFFFFF', ink: '#141414', muted: '#5A5A5A', spot: '#3A3A3A', line: '#D2D2D2',
-    panel: '#E4E4E4', button: '#E4E4E4',
-    word: '#D3D3D3', cursor: '#8F8F8F', onCursor: '#141414', solved: '#EDEDED',
-    accent: '#141414', onAccent: '#FFFFFF', good: '#3A3A3A',
-    red: '#B3201A', blush: '#F7DCDA', blushCurrent: '#EDB3AE',
-    frame: '#141414', grid: '#141414', slab: '#4A4A4A',
-    confetti: ['#141414', '#4A4A4A', '#7D7D7D', '#A8A8A8', '#D0D0D0', '#FFFFFF'],
-  }),
+  // Shades of gray on black, with a red pen for mistakes.
+  mono: {
+    ...vibe({
+      dark: true,
+      paper: '#0E0E0E', card: '#242424', ink: '#F5F5F5', muted: '#A8A8A8', spot: '#D6D6D6', line: '#383838',
+      panel: '#181818', button: '#282828',
+      word: '#505050', cursor: '#F5F5F5', onCursor: '#111111', solved: '#3A3A3A',
+      accent: '#F5F5F5', onAccent: '#111111', good: '#D6D6D6',
+      red: '#FF8F87', blush: '#4A1F1C', blushCurrent: '#8A302A',
+      frame: '#000000', grid: '#4C4C4C', slab: '#9A9A9A',
+      confetti: ['#FFFFFF', '#DADADA', '#B5B5B5', '#8F8F8F', '#6A6A6A'],
+    }),
+    // Not the white of the buttons, because the thumb on it is white too.
+    toggleTrackOn: '#8A8A8A',
+  },
 };

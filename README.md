@@ -15,7 +15,7 @@ Write the meaning, example and origin in your own words: Merriam-Webster's texts
 
 ## Add a vibe
 
-Give it an id and a name in `vibes`, in `src/theme.ts`, and its main colors in `themes`. The `vibe` function works out the other colors, such as the sides of the 3D blocks, and Settings shows the new vibe by itself. `npm test` checks that its text is readable and that the squares of the active word stand out. Keep the ids that exist: they are in the players' saved settings.
+Give it an id, a name and three emojis in `vibes`, in `src/theme.ts`, and its main colors in `themes`. The `vibe` function works out the other colors, such as the sides of the 3D blocks, and Settings shows the new vibe by itself. Players see the emojis, and screen readers say the name. `npm test` checks that its text is readable and that the squares of the active word stand out. Keep the ids that exist: they are in the players' saved settings.
 
 ## Develop
 
