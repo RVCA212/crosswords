@@ -60,7 +60,7 @@ export function Game() {
 
   const themeMode: ThemeMode = settings.theme === 'dark' ? 'dark' : 'light';
   const theme = themes[themeMode];
-  const look: Look = settings.look === '2d' ? '2d' : '3d';
+  const look: Look = settings.look === '3d' ? '3d' : '2d';
   const flat = look === '2d';
   const styles = useMemo(() => createStyles(theme, flat), [theme, flat]);
 
