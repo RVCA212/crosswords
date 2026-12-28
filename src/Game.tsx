@@ -22,7 +22,7 @@ import type { Letters, ScheduledDay, Selection } from './crossword';
 import { dailyPuzzleSpecs } from './puzzles';
 import type { WordOfTheDay } from './puzzles';
 import { bounds } from './scene';
-import { themes } from './theme';
+import { themes, vibes } from './theme';
 import type { ThemeColors, ThemeMode } from './theme';
 
 const empty: Letters = {};
@@ -58,7 +58,7 @@ export function Game() {
   const [headerHeight, setHeaderHeight] = useState(64);
   const [celebrationId, setCelebrationId] = useState(0);
 
-  const themeMode: ThemeMode = settings.theme === 'dark' ? 'dark' : 'light';
+  const themeMode: ThemeMode = vibes.find(({ id }) => id === settings.theme)?.id ?? 'light';
   const theme = themes[themeMode];
   const look: Look = settings.look === '3d' ? '3d' : '2d';
   const flat = look === '2d';
@@ -333,6 +333,7 @@ export function Game() {
           width={width}
           height={height}
           flat={flat}
+          colors={theme.confetti}
           onDone={() => setCelebrationId(0)}
         />
       )}
@@ -355,11 +356,10 @@ export function Game() {
             {overlay === 'word' ? (
               <WordCard word={puzzle.word} styles={styles} />
             ) : overlay === 'settings' ? (
-              <View style={styles.settingsBody}>
+              <ScrollView style={styles.settings} showsVerticalScrollIndicator={false} alwaysBounceVertical={false} contentContainerStyle={styles.settingsBody}>
                 <Choice label="Look" name="look" value={look} onChoose={setLook} styles={styles}
                   options={[{ id: '3d', label: '3D' }, { id: '2d', label: '2D' }]} />
-                <Choice label="Theme" name="theme" value={themeMode} onChoose={setThemeMode} styles={styles}
-                  options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} />
+                <VibeChoice value={themeMode} onChoose={setThemeMode} styles={styles} />
 
                 <Pressable
                   testID="auto-check-toggle"
@@ -379,7 +379,7 @@ export function Game() {
                     <View style={[styles.toggleThumb, settings.autoCheck && styles.toggleThumbOn]} />
                   </View>
                 </Pressable>
-              </View>
+              </ScrollView>
             ) : (
               <>
                 <Text style={styles.restartCopy}>This clears the letters in this day’s puzzle. Your other days stay as they are.</Text>
@@ -418,6 +418,44 @@ function Choice<T extends string>({ label, name, value, options, onChoose, style
             <Text style={[styles.directionLabel, value === option.id && styles.directionLabelActive]}>{option.label}</Text>
           </Pressable>
         ))}
+      </View>
+    </View>
+  );
+}
+
+/** The letters on the little board of each vibe. The second one is the current square, and the word goes on to the right. */
+const SAMPLE = ['A', 'B', 'C'];
+
+/** Every vibe as a card in its own colors. */
+function VibeChoice({ value, onChoose, styles }: { value: ThemeMode; onChoose: (id: ThemeMode) => void; styles: Styles }) {
+  return (
+    <View style={styles.settingSection}>
+      <Text style={styles.settingLabel}>Vibe</Text>
+      <View style={styles.vibes}>
+        {vibes.map(({ id, label }) => {
+          const colors = themes[id];
+          const chosen = id === value;
+          return (
+            <Pressable
+              key={id}
+              testID={`theme-${id}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: chosen }}
+              accessibilityLabel={`Vibe: ${label}`}
+              onPress={() => onChoose(id)}
+              style={({ pressed }) => [styles.vibe, { backgroundColor: colors.paper }, chosen && styles.vibeChosen, pressed && styles.pressed]}
+            >
+              <View style={[styles.vibeBoard, { backgroundColor: colors.boardFrame }]}>
+                {SAMPLE.map((letter, index) => (
+                  <View key={letter} style={[styles.vibeSquare, { backgroundColor: [colors.white, colors.gold, colors.sage][index] }]}>
+                    <Text allowFontScaling={false} style={[styles.vibeLetter, { color: index === 1 ? colors.tileCurrentText : colors.pine }]}>{letter}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.vibeLabel, { color: colors.pine }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -758,10 +796,18 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     wordOriginText: { fontFamily: sans, fontSize: 14, lineHeight: 20, color: colors.pine },
     restartCopy: { fontFamily: sans, color: colors.muted, fontSize: 15, lineHeight: 21 },
     restartButton: { marginTop: 16, alignSelf: 'stretch' },
+    settings: { flexGrow: 0, flexShrink: 1 },
     settingsBody: { gap: 14, paddingTop: 2 },
     settingSection: { gap: 8 },
     settingLabel: { fontFamily: sans, fontSize: 15, fontWeight: '700', color: colors.pine },
     settingDescription: { fontFamily: sans, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 2 },
+    vibes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    vibe: { flexGrow: 1, flexBasis: '45%', minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 7, borderRadius: 12, borderWidth: 2, borderColor: colors.line },
+    vibeChosen: { borderColor: colors.primaryBtnBg },
+    vibeBoard: { flexDirection: 'row', gap: 1, padding: 1, borderRadius: 3 },
+    vibeSquare: { width: 14, height: 17, alignItems: 'center', justifyContent: 'center' },
+    vibeLetter: { fontFamily: sans, width: '100%', textAlign: 'center', fontSize: 10, fontWeight: '700', includeFontPadding: false },
+    vibeLabel: { fontFamily: sans, flex: 1, fontSize: 12.5, fontWeight: '800' },
     settingToggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
     settingToggleText: { flex: 1 },
     toggleTrack: { width: 48, height: 28, borderRadius: 14, backgroundColor: colors.toggleTrackOff, padding: 3, justifyContent: 'center' },

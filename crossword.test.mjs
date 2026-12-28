@@ -17,6 +17,7 @@ import {
 } from './src/crossword.ts';
 import { dailyPuzzleSpecs } from './src/puzzles.ts';
 import { HEIGHTS, REACH, REST, blockRuns, bounds, cameraDistance, cellAt, growth, lean, project, unproject } from './src/scene.ts';
+import { themes, vibes } from './src/theme.ts';
 
 const puzzles = dailyPuzzleSpecs.map(buildPuzzle);
 
@@ -271,3 +272,45 @@ test('the sides of the blocks cover every square once, and the board fits its pa
     assert.ok(corner.x < box.width / 2 && corner.y < box.top + box.height);
   }
 });
+
+/** How well two colors stand apart, from 1 (the same) to 21 (black and white), as WCAG defines it. */
+function contrast(...colors) {
+  const [light, dark] = colors.map((color) => {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }).sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+for (const { id, label } of vibes) {
+  test(`the ${label} vibe has readable text and squares that stand apart`, () => {
+    const colors = themes[id];
+    const text = {
+      pine: ['paper', 'white', 'sage', 'tileSolved', 'keyboard', 'keyAction', 'smallButton', 'cluePressed', 'dayWrap', 'dayTabToday'],
+      muted: ['paper', 'white', 'dayWrap'],
+      amber: ['paper', 'dayTabToday'],
+      red: ['paper', 'blush'],
+      tileCurrentText: ['gold'],
+      tileWrongCurrentText: ['blushCurrent'],
+      dayNumSolved: ['dayTabSolved'],
+      activeTabText: ['activeTabBg'],
+      dayShortActive: ['activeTabBg'],
+      activeTabSolvedText: ['activeTabBg'],
+      winCardTitle: ['winCardBg'],
+      winCardCopy: ['winCardBg'],
+      winBadgeText: ['winBadgeBg'],
+      primaryBtnText: ['primaryBtnBg'],
+    };
+    for (const [color, backgrounds] of Object.entries(text)) {
+      for (const background of backgrounds) {
+        const ratio = contrast(colors[color], colors[background]);
+        assert.ok(ratio >= 4.1, `${color} on ${background} is ${ratio.toFixed(2)}`);
+      }
+    }
+    for (const [one, other] of [['white', 'sage'], ['sage', 'gold'], ['white', 'gold'], ['gold', 'boardFrame']]) {
+      const ratio = contrast(colors[one], colors[other]);
+      assert.ok(ratio >= 1.2, `${one} next to ${other} is ${ratio.toFixed(2)}`);
+    }
+    assert.ok(colors.confetti.length > 1);
+  });
+}

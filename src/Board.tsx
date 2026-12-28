@@ -4,6 +4,7 @@ import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, StyleSheet
 import type { Entry, Letters, Puzzle, Selection } from './crossword';
 import { ARRIVAL, HEIGHTS, REACH, REST, RIM, blockRuns, bounds, cameraDistance, cellAt, growth, lean } from './scene';
 import type { Point, Pose } from './scene';
+import { mix } from './theme';
 import type { ThemeColors } from './theme';
 
 const sans = Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' });
@@ -331,15 +332,6 @@ export function squareAccessibility({ row, column, number, letter, marked, solve
     accessibilityState: { selected, disabled: solved },
     accessibilityLabel: `${number ? `Number ${number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letter || 'empty'}${marked ? ', incorrect' : ''}`,
   };
-}
-
-/** A color between two others, both as #RRGGBB. */
-function mix(from: string, to: string, amount: number) {
-  const channel = (at: number) => {
-    const [a, b] = [from, to].map((color) => parseInt(color.slice(at, at + 2), 16)) as [number, number];
-    return Math.round(a + (b - a) * amount).toString(16).padStart(2, '0');
-  };
-  return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
 type Styles = ReturnType<typeof createStyles>;

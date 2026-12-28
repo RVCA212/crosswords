@@ -11,7 +11,8 @@ type ConfettiPiece = {
   vy: number;
   sizeW: number;
   sizeH: number;
-  color: string;
+  /** Which of the vibe's confetti colors, counted on past the last one. */
+  color: number;
   rotation: number;
   vRot: number;
   tumblePhase: number;
@@ -37,18 +38,6 @@ type Ladybug = {
   delay: number;
   tint: string;
 };
-
-const CONFETTI_COLORS = [
-  '#F3CC78',
-  '#E84855',
-  '#3BB273',
-  '#4D9DE0',
-  '#FF8C42',
-  '#C86DD7',
-  '#FFFDF7',
-  '#FFD166',
-  '#2EC4B6',
-];
 
 const LADYBUG_TINTS = ['#E62B2B', '#D92323', '#EF3B2D', '#CC1F28'];
 
@@ -87,7 +76,7 @@ function createConfetti(width: number, height: number): ConfettiPiece[] {
       vy: Math.min(vy, height * 0.45),
       sizeW: shape === 'ribbon' ? base * 0.55 : base,
       sizeH: shape === 'ribbon' ? base * 1.9 : shape === 'circle' ? base : base * 0.65,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length]!,
+      color: i,
       rotation: Math.random() * 360,
       vRot: (Math.random() - 0.5) * 340,
       tumblePhase: Math.random() * Math.PI * 2,
@@ -414,12 +403,14 @@ export function Celebration({
   width,
   height,
   flat,
+  colors,
   onDone,
 }: {
   celebrationId: number;
   width: number;
   height: number;
   flat: boolean;
+  colors: readonly string[];
   onDone: () => void;
 }) {
   const paused = useGamePaused();
@@ -513,7 +504,7 @@ export function Celebration({
               top: p.y,
               width: p.sizeW,
               height: p.sizeH,
-              backgroundColor: p.color,
+              backgroundColor: colors[p.color % colors.length],
               borderRadius: p.shape === 'circle' ? p.sizeW / 2 : 1.5,
               transform: [{ rotate: `${p.rotation}deg` }, { scaleY }],
             }}

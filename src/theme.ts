@@ -1,4 +1,16 @@
-export type ThemeMode = 'light' | 'dark';
+/** The vibes that players choose from, in the order that Settings shows them. */
+export const vibes = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'wylnn', label: 'Wylnn' },
+  { id: 'boyish', label: 'Boyish' },
+  { id: 'girlish', label: 'Girlish' },
+  { id: 'nature', label: 'Nature' },
+  { id: 'cyberpunk', label: 'Cyberpunk' },
+  { id: 'mono', label: 'Monochrome' },
+] as const;
+
+export type ThemeMode = (typeof vibes)[number]['id'];
 
 export type ThemeColors = {
   paper: string;
@@ -65,7 +77,118 @@ export type ThemeColors = {
   toggleTrackOff: string;
   toggleTrackOn: string;
   toggleThumb: string;
+  confetti: readonly string[];
 };
+
+/** The colors that make a vibe. `vibe` works out the others from them. All are #RRGGBB. */
+type Seeds = {
+  dark: boolean;
+  /** The page, and the cards, keys and squares on it. */
+  paper: string;
+  card: string;
+  /** The text, the quieter text, and the text that stands out. */
+  ink: string;
+  muted: string;
+  spot: string;
+  line: string;
+  /** Behind the keys and the days, and the buttons on the page. */
+  panel: string;
+  button: string;
+  /** The squares of the active word, the current square and its letter, and the squares of a solved puzzle. */
+  word: string;
+  cursor: string;
+  onCursor: string;
+  solved: string;
+  /** The chosen day, the main buttons and the logo, with what is on them. */
+  accent: string;
+  onAccent: string;
+  /** Solved days. */
+  good: string;
+  /** Wrong letters, their squares, and the current square when it is wrong. */
+  red: string;
+  blush: string;
+  blushCurrent: string;
+  /** Behind the squares, the lines between them, and the rim of the 3D board. */
+  frame: string;
+  grid: string;
+  slab: string;
+  confetti: readonly string[];
+};
+
+/** A color between two others, both as #RRGGBB. */
+export function mix(from: string, to: string, amount: number) {
+  const channel = (at: number) => {
+    const [a, b] = [from, to].map((color) => parseInt(color.slice(at, at + 2), 16)) as [number, number];
+    return Math.round(a + (b - a) * amount).toString(16).padStart(2, '0');
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+const shade = (color: string, amount: number) => mix(color, '#000000', amount);
+const tint = (color: string, amount: number) => mix(color, '#FFFFFF', amount);
+
+function vibe(seeds: Seeds): ThemeColors {
+  const { dark, paper, card, ink, muted, spot, line, panel, button, word, cursor, onCursor, solved, accent, onAccent, good, red, blush, blushCurrent, frame, grid, slab, confetti } = seeds;
+  const win = dark ? word : ink;
+  const onWin = dark ? ink : card;
+  return {
+    paper, white: card, pine: ink, muted, line, sage: word, keyboard: panel, gold: cursor, amber: spot, blush, blushCurrent, red,
+    dayWrap: panel,
+    dayTabToday: mix(panel, cursor, 0.1),
+    dayTabTodayBorder: mix(panel, cursor, 0.6),
+    dayTabSolved: dark ? mix(panel, good, 0.12) : solved,
+    dayShortActive: onAccent,
+    dayNumSolved: good,
+    todayDot: spot,
+    todayDotActive: onAccent,
+    tileSolved: solved,
+    cluePressed: mix(card, word, 0.5),
+    smallButton: button,
+    keyBorder: dark ? shade(paper, 0.4) : mix(panel, ink, 0.28),
+    keyAction: dark ? tint(card, 0.09) : mix(panel, ink, 0.12),
+    keyActionBorder: dark ? shade(paper, 0.3) : mix(panel, ink, 0.38),
+    overlay: dark ? '#000000B8' : `${ink}A6`,
+    winCardBg: win,
+    winCardTitle: onWin,
+    winCardCopy: mix(onWin, win, 0.14),
+    winBadgeBg: cursor,
+    winBadgeText: onCursor,
+    primaryBtnBg: accent,
+    primaryBtnEdge: shade(accent, 0.45),
+    primaryBtnText: onAccent,
+    markBg: accent,
+    markCream: onAccent,
+    boardFrame: frame,
+    tileBorder: grid,
+    slabLow: shade(slab, 0.6),
+    slabHigh: shade(slab, 0.18),
+    slabTop: slab,
+    blockLow: dark ? shade(card, 0.55) : mix(card, ink, 0.55),
+    blockHigh: dark ? tint(card, 0.14) : mix(card, ink, 0.28),
+    wordLow: dark ? shade(word, 0.45) : mix(word, ink, 0.55),
+    wordHigh: dark ? tint(word, 0.2) : mix(word, ink, 0.28),
+    currentLow: shade(cursor, 0.45),
+    currentHigh: shade(cursor, 0.16),
+    wrongLow: dark ? shade(blushCurrent, 0.35) : red,
+    wrongHigh: dark ? tint(blushCurrent, 0.2) : mix(blushCurrent, red, 0.45),
+    face: card,
+    faceEdge: dark ? mix(card, grid, 0.6) : tint(card, 0.6),
+    wordEdge: tint(word, dark ? 0.16 : 0.5),
+    currentEdge: tint(cursor, 0.45),
+    boardShadow: dark ? '#000000A6' : `${ink}59`,
+    activeTabBg: accent,
+    activeTabText: onAccent,
+    activeTabSolvedText: onAccent,
+    tileCurrentText: onCursor,
+    tileWrongCurrentText: dark ? tint(red, 0.6) : shade(red, 0.3),
+    toggleTrackOff: dark ? tint(card, 0.14) : mix(panel, ink, 0.14),
+    toggleTrackOn: accent,
+    toggleThumb: '#FFFFFF',
+    confetti,
+  };
+}
+
+const partyColors = ['#F3CC78', '#E84855', '#3BB273', '#4D9DE0', '#FF8C42', '#C86DD7', '#FFFDF7', '#FFD166', '#2EC4B6'];
 
 export const themes: Record<ThemeMode, ThemeColors> = {
   light: {
@@ -132,6 +255,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     toggleTrackOff: '#CFD6C5',
     toggleTrackOn: '#2D6B4F',
     toggleThumb: '#FFFDF7',
+    confetti: partyColors,
   },
   dark: {
     paper: '#111A16',
@@ -197,5 +321,70 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     toggleTrackOff: '#2D3F36',
     toggleTrackOn: '#3D8862',
     toggleThumb: '#F5F8F4',
+    confetti: partyColors,
   },
+  // The colors of the Wylnn app, with the pink of its mascot.
+  wylnn: vibe({
+    dark: true,
+    paper: '#0B0B12', card: '#20202C', ink: '#FFFFFF', muted: '#ACACB4', spot: '#B79BFF', line: '#2C2C39',
+    panel: '#16161F', button: '#20202C',
+    word: '#44317F', cursor: '#CC5BCD', onCursor: '#14061C', solved: '#2B2350',
+    accent: '#8B5CF6', onAccent: '#FFFFFF', good: '#7CF5D0',
+    red: '#FF9A9A', blush: '#4D1F28', blushCurrent: '#8A2F3D',
+    frame: '#050509', grid: '#3A3A4B', slab: '#6D45D9',
+    confetti: ['#8B5CF6', '#CC5BCD', '#FFFFFF', '#7CF5D0', '#FF5CA8', '#C4B0FF'],
+  }),
+  boyish: vibe({
+    dark: false,
+    paper: '#E8F2FC', card: '#FFFFFF', ink: '#12305C', muted: '#456189', spot: '#A84600', line: '#BDD5EE',
+    panel: '#D3E5F8', button: '#D3E5F8',
+    word: '#B9DBFF', cursor: '#FF9F45', onCursor: '#12305C', solved: '#D3F3E6',
+    accent: '#1D5FC4', onAccent: '#FFFFFF', good: '#0E6A5B',
+    red: '#B3201A', blush: '#FFD9D5', blushCurrent: '#FFB1A9',
+    frame: '#12305C', grid: '#12305C', slab: '#2F74D6',
+    confetti: ['#1D5FC4', '#FF9F45', '#59B8FF', '#FFD23F', '#E5383B', '#FFFFFF', '#2EC4B6'],
+  }),
+  // Mistakes are peach here, because pink ones would look like the active word.
+  girlish: vibe({
+    dark: false,
+    paper: '#FFF0F6', card: '#FFFCFD', ink: '#5C1A44', muted: '#8B4B70', spot: '#B01E6B', line: '#F5C6DB',
+    panel: '#FCDCE9', button: '#FCDCE9',
+    word: '#FFCBE1', cursor: '#C6A0FF', onCursor: '#431233', solved: '#F3E6FF',
+    accent: '#CF2E7F', onAccent: '#FFFFFF', good: '#7A3FB8',
+    red: '#9C3A00', blush: '#FFE0C2', blushCurrent: '#FFBE85',
+    frame: '#7A2A5C', grid: '#B05C8C', slab: '#E86AA6',
+    confetti: ['#FF6FAE', '#C6A0FF', '#FFC2DD', '#FFD76E', '#FFFFFF', '#CF2E7F', '#9BE3DE'],
+  }),
+  // Leaves around a wooden board.
+  nature: vibe({
+    dark: false,
+    paper: '#DDEBCB', card: '#FFFBEE', ink: '#2F2A16', muted: '#4C5030', spot: '#7F4A12', line: '#C2CFA4',
+    panel: '#D6C49E', button: '#C9DDB0',
+    word: '#C6E5A0', cursor: '#F5A31F', onCursor: '#2F2A16', solved: '#E3F0C8',
+    accent: '#3F6B22', onAccent: '#FFFBEE', good: '#31591A',
+    red: '#9E2A16', blush: '#F9D3C2', blushCurrent: '#F0A78E',
+    frame: '#5A3A1E', grid: '#7A5530', slab: '#8F6236',
+    confetti: ['#5E9732', '#A9D47A', '#FFC53A', '#E2703A', '#8F6236', '#FFFBEE', '#6FB7D9'],
+  }),
+  cyberpunk: vibe({
+    dark: true,
+    paper: '#0D0322', card: '#1B0D3B', ink: '#D8FBFF', muted: '#A893E0', spot: '#22E6FF', line: '#43217F',
+    panel: '#160733', button: '#2A1457',
+    word: '#7A0F72', cursor: '#FCEE21', onCursor: '#16042E', solved: '#083F4F',
+    accent: '#FF2E9A', onAccent: '#1C0220', good: '#3DFFB0',
+    red: '#FF9C7A', blush: '#5A1D12', blushCurrent: '#99341C',
+    frame: '#04010C', grid: '#1794AD', slab: '#12B5D1',
+    confetti: ['#FF2E9A', '#22E6FF', '#FCEE21', '#3DFFB0', '#9D4DFF', '#FFFFFF'],
+  }),
+  // Shades of gray, with a red pen for mistakes.
+  mono: vibe({
+    dark: false,
+    paper: '#F4F4F4', card: '#FFFFFF', ink: '#141414', muted: '#5A5A5A', spot: '#3A3A3A', line: '#D2D2D2',
+    panel: '#E4E4E4', button: '#E4E4E4',
+    word: '#D3D3D3', cursor: '#8F8F8F', onCursor: '#141414', solved: '#EDEDED',
+    accent: '#141414', onAccent: '#FFFFFF', good: '#3A3A3A',
+    red: '#B3201A', blush: '#F7DCDA', blushCurrent: '#EDB3AE',
+    frame: '#141414', grid: '#141414', slab: '#4A4A4A',
+    confetti: ['#141414', '#4A4A4A', '#7D7D7D', '#A8A8A8', '#D0D0D0', '#FFFFFF'],
+  }),
 };
