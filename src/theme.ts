@@ -26,6 +26,7 @@ export type ThemeColors = {
   smallButton: string;
   keyBorder: string;
   keyAction: string;
+  keyActionBorder: string;
   overlay: string;
   winCardBg: string;
   winCardTitle: string;
@@ -33,11 +34,28 @@ export type ThemeColors = {
   winBadgeBg: string;
   winBadgeText: string;
   primaryBtnBg: string;
+  primaryBtnEdge: string;
   primaryBtnText: string;
   markBg: string;
   markCream: string;
   boardFrame: string;
-  tileBorder: string;
+  /** The sides of the slab, the blocks and the raised blocks, from low to high, and the edges of their tops. */
+  slabLow: string;
+  slabHigh: string;
+  slabTop: string;
+  blockLow: string;
+  blockHigh: string;
+  wordLow: string;
+  wordHigh: string;
+  currentLow: string;
+  currentHigh: string;
+  wrongLow: string;
+  wrongHigh: string;
+  face: string;
+  faceEdge: string;
+  wordEdge: string;
+  currentEdge: string;
+  boardShadow: string;
   activeTabBg: string;
   activeTabText: string;
   activeTabSolvedText: string;
@@ -73,8 +91,9 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     tileSolved: '#EDF3E6',
     cluePressed: '#EDF2E6',
     smallButton: '#EDF0E6',
-    keyBorder: '#C8D2C4',
+    keyBorder: '#B3C1AF',
     keyAction: '#CFDECC',
+    keyActionBorder: '#9DB49B',
     overlay: '#142B22A6',
     winCardBg: '#18392E',
     winCardTitle: '#FFFDF7',
@@ -82,11 +101,27 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     winBadgeBg: '#F3CC78',
     winBadgeText: '#18392E',
     primaryBtnBg: '#18392E',
+    primaryBtnEdge: '#08150F',
     primaryBtnText: '#FFFDF7',
     markBg: '#18392E',
     markCream: '#FFFDF7',
     boardFrame: '#18392E',
-    tileBorder: '#18392E',
+    slabLow: '#12332A',
+    slabHigh: '#2C6550',
+    slabTop: '#3B7A62',
+    blockLow: '#6F8A78',
+    blockHigh: '#B4C4B0',
+    wordLow: '#5C8A6B',
+    wordHigh: '#9CC09C',
+    currentLow: '#A36F12',
+    currentHigh: '#D59E3A',
+    wrongLow: '#99493C',
+    wrongHigh: '#CF7F70',
+    face: '#FFFDF7',
+    faceEdge: '#FFFFFF',
+    wordEdge: '#EFF6EC',
+    currentEdge: '#FBE3AE',
+    boardShadow: '#142B2259',
     activeTabBg: '#18392E',
     activeTabText: '#FFFDF7',
     activeTabSolvedText: '#F3CC78',
@@ -120,8 +155,9 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     tileSolved: '#1E3529',
     cluePressed: '#25382F',
     smallButton: '#23332B',
-    keyBorder: '#0C1310',
+    keyBorder: '#0A100D',
     keyAction: '#2A3E34',
+    keyActionBorder: '#121D17',
     overlay: '#000000B8',
     winCardBg: '#1F3B2E',
     winCardTitle: '#F5F8F4',
@@ -129,11 +165,27 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     winBadgeBg: '#D9AA46',
     winBadgeText: '#111A16',
     primaryBtnBg: '#3D8862',
+    primaryBtnEdge: '#24543C',
     primaryBtnText: '#FFFDF7',
     markBg: '#254537',
     markCream: '#ECF2EC',
     boardFrame: '#090E0C',
-    tileBorder: '#31463C',
+    slabLow: '#15271F',
+    slabHigh: '#2C4B3D',
+    slabTop: '#3D6553',
+    blockLow: '#0F1814',
+    blockHigh: '#3A5146',
+    wordLow: '#16291F',
+    wordHigh: '#4C7A63',
+    currentLow: '#7A5812',
+    currentHigh: '#B5872B',
+    wrongLow: '#4A1C19',
+    wrongHigh: '#8C4640',
+    face: '#25372E',
+    faceEdge: '#3F574B',
+    wordEdge: '#3B6350',
+    currentEdge: '#EFC874',
+    boardShadow: '#000000A6',
     activeTabBg: '#D9AA46',
     activeTabText: '#111A16',
     activeTabSolvedText: '#111A16',
