@@ -137,8 +137,10 @@ export function Game() {
       const tile = puzzle.tiles[changed];
       if (tile && tile.answer !== typedLetter) {
         haptics.notify('warning');
+        return;
       }
     }
+    haptics.selection();
   }
 
   function type(letter: string) {
