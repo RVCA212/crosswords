@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { haptics, useGamePaused, usePersistentState, useSafeAreaInsets } from '@wylnn/sdk';
 import { Celebration } from './Celebration';
 import {
@@ -10,7 +11,6 @@ import {
   isSolved,
   openEntry,
   selectTile,
-  toggleDirection,
   wrongCells,
 } from './crossword';
 import type { Direction, Entry, Letters, Puzzle, Selection } from './crossword';
@@ -20,7 +20,8 @@ import type { ThemeColors, ThemeMode } from './theme';
 
 const empty: Letters = {};
 type Save = { selectedDate?: string; boards: Record<string, Letters> };
-type Settings = { theme: ThemeMode; autoCheck: boolean };
+type Settings = { theme: ThemeMode; autoCheck: boolean; knowsDirection?: boolean };
+type Message = { text: string; error?: boolean };
 type Overlay = 'clues' | 'restart' | 'settings' | null;
 
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
@@ -34,16 +35,17 @@ export function Game() {
   const { height, width } = useWindowDimensions();
   const [todayKey, setTodayKey] = useState(() => formatLocalDateKey(new Date()));
   const [save, setSave, loaded] = usePersistentState<Save>('crossword-weekly-v1', { boards: {} });
-  const [settings, setSettings] = usePersistentState<Settings>('crossword-settings-v1', {
+  const [settings, setSettings, settingsLoaded] = usePersistentState<Settings>('crossword-settings-v1', {
     theme: 'light',
     autoCheck: false,
   });
   const [cursor, setCursor] = useState<{ dateKey: string; selection: Selection } | null>(null);
   const [marks, setMarks] = useState<number[]>([]);
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<Message | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [clueDirection, setClueDirection] = useState<Direction>('Across');
   const [bodyHeight, setBodyHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(68);
   const [celebrationId, setCelebrationId] = useState(0);
 
   const themeMode: ThemeMode = settings.theme === 'dark' ? 'dark' : 'light';
@@ -76,13 +78,27 @@ export function Game() {
   const compact = height - insets.top - insets.bottom < 670;
   const side = width < 365 ? 12 : 18;
   const contentWidth = width - insets.left - insets.right - side * 2;
-  const gridLimit = Math.min(contentWidth, compact ? 278 : 324);
-  const heightBudget = bodyHeight ? bodyHeight - (compact ? 202 : 222) : gridLimit;
+  const gridFull = !solved && filled === puzzle.total;
+  const showHint = settingsLoaded && !settings.knowsDirection;
+  // What a full clue card (three lines), the gaps and the padding take from the height, next to the puzzle header.
+  const reserved = headerHeight + (compact ? 110 : 124);
+  const heightBudget = bodyHeight ? bodyHeight - reserved : contentWidth;
   const cellSize = Math.floor(Math.min(
-    (gridLimit - 2) / puzzle.width,
+    (contentWidth - 2) / puzzle.width,
     Math.max(compact ? 30 : 34, (heightBudget - 2) / puzzle.height),
-    52,
+    56,
   ));
+
+  const toRevisit = (count: number) => `${count} ${count === 1 ? 'letter' : 'letters'} to revisit.`;
+  const message: Message | null = solved ? null : feedback ?? (!gridFull ? null
+    : activeMarks.length ? { text: `Grid full! ${toRevisit(activeMarks.length)}`, error: true }
+    : { text: 'Grid full! Tap ✓ to check your letters.' });
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(null), 3500);
+    return () => clearTimeout(timer);
+  }, [feedback]);
 
   useEffect(() => {
     if (paused) {
@@ -105,10 +121,18 @@ export function Game() {
     haptics.selection();
   }
 
-  function flipDirection() {
+  function pick(cell: number) {
     if (paused || solved || !loaded) return;
-    select(toggleDirection(puzzle, selection));
+    const next = selectTile(puzzle, selection, cell);
+    if (cell === selection.cell && next.entry !== selection.entry && !settings.knowsDirection) {
+      setSettings((previous) => ({ ...previous, knowsDirection: true }));
+    }
+    select(next);
     haptics.selection();
+  }
+
+  function flipDirection() {
+    pick(selection.cell);
   }
 
   function chooseDay(index: number) {
@@ -117,7 +141,7 @@ export function Game() {
     if (!target) return;
     setCursor(null);
     setMarks([]);
-    setFeedback('');
+    setFeedback(null);
     setOverlay(null);
     setCelebrationId(0);
     setSave((previous) => ({ ...previous, selectedDate: target.dateKey }));
@@ -130,7 +154,7 @@ export function Game() {
     setSave((previous) => ({ ...previous, boards: { ...previous.boards, [day.dateKey]: next } }));
     select(nextSelection);
     setMarks((previous) => previous.filter((cell) => cell !== changed));
-    setFeedback('');
+    setFeedback(null);
     if (!wasSolved && nowSolved) {
       setCelebrationId((id) => id + 1);
     } else if (settings.autoCheck && typedLetter) {
@@ -159,7 +183,7 @@ export function Game() {
     if (paused || !loaded) return;
     const wrong = wrongCells(puzzle, letters);
     setMarks(wrong);
-    setFeedback(!filled ? 'Enter a letter to check it.' : wrong.length ? `${wrong.length} ${wrong.length === 1 ? 'letter' : 'letters'} to revisit.` : 'All entered letters look good.');
+    setFeedback(!filled ? { text: 'Enter a letter to check it.' } : wrong.length ? { text: toRevisit(wrong.length), error: true } : { text: 'All entered letters look good.' });
     haptics.notify(wrong.length ? 'warning' : 'success');
   }
 
@@ -168,7 +192,7 @@ export function Game() {
     setSave((previous) => ({ ...previous, boards: { ...previous.boards, [day.dateKey]: {} } }));
     setCursor(null);
     setMarks([]);
-    setFeedback('');
+    setFeedback(null);
     setOverlay(null);
     setCelebrationId(0);
   }
@@ -184,7 +208,7 @@ export function Game() {
       if (!nextAutoCheck) setMarks([]);
       return { ...previous, autoCheck: nextAutoCheck };
     });
-    setFeedback('');
+    setFeedback(null);
     haptics.selection();
   }
 
@@ -242,21 +266,33 @@ export function Game() {
 
         <View style={styles.body} onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}>
           <ScrollView key={day.dateKey} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.bodyContent, { paddingHorizontal: side }, compact && styles.bodyCompact]}>
-            <View style={styles.puzzleHeader}>
-              <View style={styles.puzzleIntro}>
-                <Text style={[styles.dayMeta, day.isToday && styles.dayMetaToday]}>{dayMeta}</Text>
-                <Text accessibilityRole="header" style={[styles.puzzleTitle, compact && styles.puzzleTitleCompact]}>{puzzle.title}</Text>
-                <Text style={styles.subtitle}>{puzzle.subtitle}</Text>
+            <View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+              <View style={styles.puzzleHeader}>
+                <View style={styles.puzzleIntro}>
+                  <Text style={[styles.dayMeta, day.isToday && styles.dayMetaToday]}>{dayMeta}</Text>
+                  <Text accessibilityRole="header" style={[styles.puzzleTitle, compact && styles.puzzleTitleCompact]}>{puzzle.title}</Text>
+                </View>
+                {!solved && (
+                  <>
+                    {!settings.autoCheck && (
+                      <IconButton testID="check-button" label="Check letters" onPress={check} styles={styles} active={gridFull && !activeMarks.length}>
+                        <Text allowFontScaling={false} style={[styles.checkGlyph, gridFull && !activeMarks.length && styles.tileCurrentText]}>✓</Text>
+                      </IconButton>
+                    )}
+                    <IconButton testID="clues-button" label="All clues" styles={styles}
+                      onPress={() => { setClueDirection(selection.entry.direction); setOverlay('clues'); haptics.selection(); }}>
+                      <ListIcon color={theme.pine} />
+                    </IconButton>
+                  </>
+                )}
               </View>
+              <StatusLine subtitle={puzzle.subtitle} message={message} styles={styles} />
             </View>
 
-            <Board puzzle={puzzle} selection={selection} letters={letters} marks={activeMarks} size={cellSize} solved={solved}
-              styles={styles}
-              onPick={(cell) => {
-                if (paused || solved || !loaded) return;
-                select(selectTile(puzzle, selection, cell));
-                haptics.selection();
-              }} />
+            <View style={styles.boardArea}>
+              <Board puzzle={puzzle} selection={selection} letters={letters} marks={activeMarks} size={cellSize} solved={solved}
+                styles={styles} onPick={pick} />
+            </View>
 
             {solved ? (
               <View style={styles.winCard} accessibilityLiveRegion="polite">
@@ -280,12 +316,13 @@ export function Game() {
                   onPress={flipDirection}
                   style={({ pressed }) => [styles.clueContent, pressed && styles.clueContentPressed]}>
                   <Text testID="active-clue" style={styles.clueText}>{selection.entry.clue}</Text>
+                  {showHint && <Text style={styles.clueHint}>Tap here to switch direction</Text>}
                 </Pressable>
                 <Arrow direction={1} onPress={() => move(1)} styles={styles} />
               </View>
             )}
 
-            {solved ? (
+            {solved && (
               <View style={styles.winActions}>
                 <SmallButton label="Play again" onPress={() => setOverlay('restart')} styles={styles} />
                 {!allSolved && nextDayOffset >= 0 && (
@@ -293,22 +330,6 @@ export function Game() {
                     style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
                     <Text style={styles.primaryLabel}>Next day  ›</Text>
                   </Pressable>
-                )}
-              </View>
-            ) : (
-              <View style={styles.toolbar}>
-                <SmallButton label="All clues" onPress={() => { setClueDirection(selection.entry.direction); setOverlay('clues'); }} styles={styles} />
-                <Text accessibilityLiveRegion="polite" style={[styles.feedback, activeMarks.length > 0 && styles.feedbackError]}>
-                  {activeMarks.length
-                    ? `${activeMarks.length} ${activeMarks.length === 1 ? 'letter' : 'letters'} to revisit.`
-                    : feedback || (filled === puzzle.total
-                      ? (settings.autoCheck ? 'Grid full!' : 'Grid full! Check for letters to revisit.')
-                      : 'Tap the clue or gold square to switch direction.')}
-                </Text>
-                {settings.autoCheck ? (
-                  <SmallButton label="Auto ✓" onPress={() => { setOverlay('settings'); haptics.selection(); }} styles={styles} active />
-                ) : (
-                  <SmallButton label="Check" onPress={check} styles={styles} />
                 )}
               </View>
             )}
@@ -467,6 +488,54 @@ function GearIcon({ color, innerColor }: { color: string; innerColor: string }) 
   );
 }
 
+function ListIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 18, gap: 3 }} accessible={false}>
+      {[0, 1, 2].map((row) => (
+        <View key={row} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} />
+          <View style={{ flex: 1, height: 2, borderRadius: 1, backgroundColor: color }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function IconButton({ label, testID, onPress, styles, active, children }: {
+  label: string; testID: string; onPress: () => void; styles: Styles; active?: boolean; children: ReactNode;
+}) {
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress}
+      style={({ pressed }) => [styles.gearButton, active && styles.tileCurrent, pressed && styles.pressed]}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** The subtitle, which gives its place to a message for as long as there is one. It keeps its height, so the board stays still. */
+function StatusLine({ subtitle, message, styles }: { subtitle: string; message: Message | null; styles: Styles }) {
+  const shown = useRef(new Animated.Value(0)).current;
+  const [last, setLast] = useState<Message | null>(message);
+  const visible = message !== null;
+  if (message && (message.text !== last?.text || message.error !== last?.error)) setLast(message);
+
+  useEffect(() => {
+    const fade = Animated.timing(shown, { toValue: visible ? 1 : 0, duration: visible ? 160 : 400, useNativeDriver: true });
+    fade.start();
+    return () => fade.stop();
+  }, [shown, visible]);
+
+  return (
+    <View>
+      <Animated.Text style={[styles.subtitle, { opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>{subtitle}</Animated.Text>
+      <Animated.Text accessibilityLiveRegion="polite" accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+        style={[styles.subtitle, styles.message, last?.error && styles.feedbackError, { opacity: shown }]}>
+        {last?.text}
+      </Animated.Text>
+    </View>
+  );
+}
+
 function Board({ puzzle, selection, letters, marks, size, solved, styles, onPick }: {
   puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; size: number; solved: boolean; styles: Styles; onPick: (cell: number) => void;
 }) {
@@ -513,10 +582,10 @@ function Arrow({ direction, onPress, styles }: { direction: -1 | 1; onPress: () 
   );
 }
 
-function SmallButton({ label, onPress, styles, active }: { label: string; onPress: () => void; styles: Styles; active?: boolean }) {
+function SmallButton({ label, onPress, styles }: { label: string; onPress: () => void; styles: Styles }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.smallButton, active && styles.smallButtonActive, pressed && styles.pressed]}>
-      <Text style={[styles.smallButtonLabel, active && styles.smallButtonLabelActive]}>{label}</Text>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}>
+      <Text style={styles.smallButtonLabel}>{label}</Text>
     </Pressable>
   );
 }
@@ -577,15 +646,18 @@ function createStyles(colors: ThemeColors) {
     todayDotActive: { backgroundColor: colors.todayDotActive },
     todayDotHidden: { opacity: 0 },
     body: { flex: 1 },
-    bodyContent: { paddingTop: 12, paddingBottom: 5, gap: 10 },
-    bodyCompact: { paddingTop: 8, gap: 7 },
-    puzzleHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    bodyContent: { flexGrow: 1, paddingTop: 12, paddingBottom: 10, gap: 10 },
+    bodyCompact: { paddingTop: 8, paddingBottom: 6, gap: 7 },
+    puzzleHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     puzzleIntro: { flex: 1 },
     dayMeta: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 10, letterSpacing: 1.1, marginBottom: 1 },
     dayMetaToday: { color: colors.amber },
     puzzleTitle: { fontFamily: serif, fontSize: 24, fontWeight: '700', color: colors.pine },
     puzzleTitleCompact: { fontSize: 21 },
     subtitle: { fontFamily: sans, fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
+    message: { position: 'absolute', left: 0, right: 0, top: 0, color: colors.pine, fontWeight: '700' },
+    checkGlyph: { fontFamily: sans, color: colors.pine, fontSize: 18, fontWeight: '800', includeFontPadding: false },
+    boardArea: { flexGrow: 1, justifyContent: 'center' },
     boardFrame: { alignSelf: 'center', backgroundColor: colors.boardFrame, padding: 1, borderRadius: 4, overflow: 'hidden' },
     boardRow: { flexDirection: 'row' },
     tile: { backgroundColor: colors.white, borderWidth: 0.5, borderColor: colors.tileBorder, justifyContent: 'center', alignItems: 'center' },
@@ -603,14 +675,11 @@ function createStyles(colors: ThemeColors) {
     clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 4, marginVertical: 4, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 9 },
     clueContentPressed: { backgroundColor: colors.cluePressed, opacity: 0.85 },
     clueText: { fontFamily: sans, color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+    clueHint: { fontFamily: sans, color: colors.muted, fontSize: 11, lineHeight: 14 },
     arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
     arrowGlyph: { fontFamily: sans, color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
-    toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginTop: -4 },
     smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: colors.smallButton },
-    smallButtonActive: { backgroundColor: colors.sage, borderWidth: 1, borderColor: colors.line },
     smallButtonLabel: { fontFamily: sans, color: colors.pine, fontSize: 12, fontWeight: '800' },
-    smallButtonLabelActive: { color: colors.pine },
-    feedback: { fontFamily: sans, flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, lineHeight: 14 },
     feedbackError: { color: colors.red },
     keyboard: { backgroundColor: colors.keyboard, borderTopWidth: 1, borderColor: colors.line, gap: 5, paddingHorizontal: 6, paddingTop: 8, paddingBottom: 5 },
     keyboardCompact: { paddingTop: 5, paddingBottom: 3, gap: 4 },
