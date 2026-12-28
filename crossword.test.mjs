@@ -9,6 +9,7 @@ import {
   isSolved,
   openEntry,
   selectTile,
+  step,
   toggleDirection,
   wrongCells,
 } from './src/crossword.ts';
@@ -95,6 +96,46 @@ test('backspace steps to the preceding letter from an empty square', () => {
   const result = erase({ entry, cell: second }, { [first]: 'A' });
   assert.deepEqual(result.letters, {});
   assert.equal(result.selection.cell, first);
+});
+
+const fill = (puzzle, cells) => Object.fromEntries(cells.map((cell) => [cell, puzzle.tiles[cell].answer]));
+const allCells = (puzzle) => puzzle.tiles.flatMap((tile, cell) => tile ? [cell] : []);
+
+test('next and back skip finished words and land on the first empty square', () => {
+  const puzzle = puzzles[0];
+  const [first, second, third] = puzzle.entries;
+  const letters = fill(puzzle, [...second.cells, third.cells[0]]);
+
+  assert.deepEqual(step(puzzle, openEntry(first, letters), letters, 1), { entry: third, cell: third.cells[1] });
+  assert.deepEqual(step(puzzle, openEntry(third, letters), letters, -1), { entry: first, cell: first.cells[0] });
+});
+
+test('next and back only ever visit unfinished words, wrapping around the clue list', () => {
+  for (const puzzle of puzzles) {
+    const blank = puzzle.entries[0].cells[1];
+    const letters = fill(puzzle, allCells(puzzle).filter((cell) => cell !== blank));
+    const { Across, Down } = puzzle.tiles[blank];
+    for (const offset of [1, -1]) {
+      for (const entry of puzzle.entries) {
+        const next = step(puzzle, openEntry(entry, letters), letters, offset);
+        assert.equal(next.cell, blank);
+        assert.ok(next.entry === Across || next.entry === Down);
+      }
+      assert.equal(step(puzzle, { entry: Across, cell: blank }, letters, offset).entry, Down);
+      assert.equal(step(puzzle, { entry: Down, cell: blank }, letters, offset).entry, Across);
+    }
+  }
+});
+
+test('next and back go to letters flagged by Check, and step through every word of a full unchecked grid', () => {
+  const puzzle = puzzles[0];
+  const letters = fill(puzzle, allCells(puzzle));
+  const start = openEntry(puzzle.entries[0], letters);
+  const flagged = puzzle.entries[2].cells[1];
+
+  assert.deepEqual(step(puzzle, start, letters, 1, [flagged]), { entry: puzzle.entries[2], cell: flagged });
+  assert.equal(step(puzzle, start, letters, 1).entry, puzzle.entries[1]);
+  assert.equal(step(puzzle, start, letters, -1).entry, puzzle.entries.at(-1));
 });
 
 test('toggleDirection switches between Across and Down on the same square', () => {

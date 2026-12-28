@@ -122,6 +122,21 @@ export function advance(puzzle: Puzzle, { entry, cell }: Selection, letters: Let
   return next ? openEntry(next, letters) : { entry, cell };
 }
 
+/**
+ * Next/previous clue: skips finished words and lands on the first square that needs a letter.
+ * Squares flagged by Check count as unfinished. Once nothing is left to fill, it steps through every word.
+ */
+export function step(puzzle: Puzzle, { entry }: Selection, letters: Letters, offset: 1 | -1, marks: readonly number[] = []): Selection {
+  const { entries } = puzzle;
+  const at = entries.indexOf(entry);
+  const ahead = entries.map((_, index) => entries[(at + offset * (index + 1) + entries.length) % entries.length]!);
+  for (const candidate of ahead) {
+    const cell = candidate.cells.find((index) => !letters[index] || marks.includes(index));
+    if (cell !== undefined) return { entry: candidate, cell };
+  }
+  return openEntry(ahead[0]!, letters);
+}
+
 export function erase(selection: Selection, letters: Letters) {
   const { entry, cell } = selection;
   const target = letters[cell] ? cell : entry.cells[entry.cells.indexOf(cell) - 1] ?? cell;
