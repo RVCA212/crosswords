@@ -39,6 +39,7 @@ export type ThemeColors = {
   markBg: string;
   markCream: string;
   boardFrame: string;
+  tileBorder: string;
   /** The sides of the slab, the blocks and the raised blocks, from low to high, and the edges of their tops. */
   slabLow: string;
   slabHigh: string;
@@ -106,6 +107,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     markBg: '#18392E',
     markCream: '#FFFDF7',
     boardFrame: '#18392E',
+    tileBorder: '#18392E',
     slabLow: '#12332A',
     slabHigh: '#2C6550',
     slabTop: '#3B7A62',
@@ -170,6 +172,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     markBg: '#254537',
     markCream: '#ECF2EC',
     boardFrame: '#090E0C',
+    tileBorder: '#31463C',
     slabLow: '#15271F',
     slabHigh: '#2C4B3D',
     slabTop: '#3D6553',

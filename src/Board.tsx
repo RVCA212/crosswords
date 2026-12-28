@@ -298,9 +298,7 @@ const Face = memo(function Face({ cell, row, column, number, letter, size, tone,
       {...(onPick && {
         testID: `cell-${cell}`,
         accessible: true,
-        accessibilityRole: 'button' as const,
-        accessibilityState: { selected: selected ?? false, disabled: solved },
-        accessibilityLabel: `${number ? `Number ${number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letter || 'empty'}${marked ? ', incorrect' : ''}`,
+        ...squareAccessibility({ row, column, number, letter, marked, solved, selected: selected ?? false }),
         onAccessibilityTap: () => onPick(cell),
       })}
       style={[
@@ -323,6 +321,17 @@ const Face = memo(function Face({ cell, row, column, number, letter, size, tone,
     </Animated.View>
   );
 });
+
+/** What a screen reader says about a square, on the 3D board and on the flat one. */
+export function squareAccessibility({ row, column, number, letter, marked, solved, selected }: {
+  row: number; column: number; number: number | undefined; letter: string | undefined; marked: boolean; solved: boolean; selected: boolean;
+}) {
+  return {
+    accessibilityRole: 'button' as const,
+    accessibilityState: { selected, disabled: solved },
+    accessibilityLabel: `${number ? `Number ${number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letter || 'empty'}${marked ? ', incorrect' : ''}`,
+  };
+}
 
 /** A color between two others, both as #RRGGBB. */
 function mix(from: string, to: string, amount: number) {

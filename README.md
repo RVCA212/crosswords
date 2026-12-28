@@ -1,6 +1,6 @@
 # Crosswords
 
-A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the star button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The board is 3D: the active word rises out of it, and dragging the board turns it to look around, until you let go. Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
+A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the star button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The board is 3D: the active word rises out of it, and dragging the board turns it to look around, until you let go. Settings has a 2D look as well, with a flat board, keys and celebration. Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
 
 ## Add a day
 
@@ -43,6 +43,7 @@ Every release needs a higher `version` in `wylnn.json`.
 - `src/index.tsx`: registers the game with Wylnn.
 - `src/Game.tsx`: the game itself.
 - `src/Board.tsx`: the 3D board, drawn as stacks of flat slices in one tilted plane.
+- `src/FlatBoard.tsx`: the board of the 2D look.
 - `src/scene.ts`: the math of the 3D board: its camera, the heights of its blocks and the square under a tap.
 - `src/crossword.ts`: the rules: building grids, moving around them and the schedule of days.
 - `src/puzzles.ts`: the puzzles, with their clues and Words of the Day.
