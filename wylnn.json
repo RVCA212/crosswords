@@ -6,7 +6,7 @@
   "entry": "./src/index.tsx",
   "orientation": "portrait",
   "icon": "./assets/icon.png",
-  "tagline": "Three little crosswords with a twist.",
+  "tagline": "Seven days of expert mini crosswords.",
   "category": "puzzle",
   "ageRating": "4+",
   "backgroundColor": "#F8F6EE"

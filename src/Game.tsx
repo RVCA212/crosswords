@@ -1,19 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { haptics, useGamePaused, usePersistentState, useSafeAreaInsets } from '@wylnn/sdk';
-import { advance, buildPuzzle, erase, isSolved, openEntry, selectTile, toggleDirection, wrongCells } from './crossword';
+import {
+  advance,
+  buildWeeklySchedule,
+  erase,
+  formatLocalDateKey,
+  isSolved,
+  openEntry,
+  selectTile,
+  toggleDirection,
+  wrongCells,
+} from './crossword';
 import type { Direction, Entry, Letters, Puzzle, Selection } from './crossword';
-import { puzzleSpecs } from './puzzles';
+import { dailyPuzzleSpecs } from './puzzles';
 
-const puzzles = puzzleSpecs.map(buildPuzzle);
 const empty: Letters = {};
-type Save = { level: number; boards: Record<number, Letters> };
+type Save = { selectedDate?: string; boards: Record<string, Letters> };
 type Overlay = 'clues' | 'restart' | null;
 
 const colors = {
   paper: '#F8F6EE', white: '#FFFDF7', pine: '#18392E', muted: '#4F665A',
   line: '#D6DBCD', sage: '#DFEADB', keyboard: '#E8EDE1', gold: '#F3CC78',
-  blush: '#F7DED6', red: '#8F3B30',
+  amber: '#9A6914', blush: '#F7DED6', red: '#8F3B30',
 };
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
 const digits = (value: number) => String(value).padStart(2, '0');
@@ -23,41 +32,56 @@ export function Game() {
   const insets = useSafeAreaInsets();
   const paused = useGamePaused();
   const { height, width } = useWindowDimensions();
-  const [save, setSave, loaded] = usePersistentState<Save>('crossword-progress-v1', { level: 0, boards: {} });
-  const [cursor, setCursor] = useState<{ level: number; selection: Selection } | null>(null);
+  const [todayKey, setTodayKey] = useState(() => formatLocalDateKey(new Date()));
+  const [save, setSave, loaded] = usePersistentState<Save>('crossword-weekly-v1', { boards: {} });
+  const [cursor, setCursor] = useState<{ dateKey: string; selection: Selection } | null>(null);
   const [marks, setMarks] = useState<number[]>([]);
   const [feedback, setFeedback] = useState('');
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [clueDirection, setClueDirection] = useState<Direction>('Across');
   const [bodyHeight, setBodyHeight] = useState(0);
 
-  const level = puzzles[save.level] ? save.level : 0;
-  const puzzle = puzzles[level]!;
-  const letters = save.boards[level] ?? empty;
-  const selection = cursor?.level === level ? cursor.selection : openEntry(puzzle.entries[0]!, letters);
+  const schedule = useMemo(() => {
+    const [year, month, dayOfMonth] = todayKey.split('-').map(Number);
+    return buildWeeklySchedule(dailyPuzzleSpecs, new Date(year!, month! - 1, dayOfMonth!, 12, 0, 0, 0));
+  }, [todayKey]);
+
+  const savedIndex = save.selectedDate ? schedule.findIndex((item) => item.dateKey === save.selectedDate) : -1;
+  const dayIndex = savedIndex >= 0 ? savedIndex : 0;
+  const day = schedule[dayIndex]!;
+  const puzzle = day.puzzle;
+  const letters = save.boards[day.dateKey] ?? empty;
+  const selection = cursor?.dateKey === day.dateKey ? cursor.selection : openEntry(puzzle.entries[0]!, letters);
   const filled = puzzle.tiles.filter((tile, cell) => tile && letters[cell]).length;
   const solved = isSolved(puzzle, letters);
-  const complete = puzzles.map((item, index) => isSolved(item, save.boards[index] ?? empty));
+  const complete = schedule.map((item) => isSolved(item.puzzle, save.boards[item.dateKey] ?? empty));
   const allSolved = complete.every(Boolean);
-  const nextLevel = [...complete.slice(level + 1), ...complete.slice(0, level)]
+  const nextDayOffset = [...complete.slice(dayIndex + 1), ...complete.slice(0, dayIndex)]
     .findIndex((done) => !done);
+  const dayMeta = `${day.isToday ? 'TODAY · ' : ''}${puzzle.dayShort.toUpperCase()}, ${day.dateLabel.toUpperCase()} · ${puzzle.difficulty.toUpperCase()}`;
+
   const compact = height - insets.top - insets.bottom < 670;
   const side = width < 365 ? 12 : 18;
   const contentWidth = width - insets.left - insets.right - side * 2;
   const gridLimit = Math.min(contentWidth, compact ? 278 : 324);
-  const heightBudget = bodyHeight ? bodyHeight - (compact ? 187 : 210) : gridLimit;
+  const heightBudget = bodyHeight ? bodyHeight - (compact ? 202 : 222) : gridLimit;
   const cellSize = Math.floor(Math.min(
     (gridLimit - 2) / puzzle.width,
-    Math.max(compact ? 27 : 31, (heightBudget - 2) / puzzle.height),
-    60,
+    Math.max(compact ? 30 : 34, (heightBudget - 2) / puzzle.height),
+    52,
   ));
 
   useEffect(() => {
-    if (paused) setOverlay(null);
-  }, [paused]);
+    if (paused) {
+      setOverlay(null);
+      return;
+    }
+    const currentKey = formatLocalDateKey(new Date());
+    if (currentKey !== todayKey) setTodayKey(currentKey);
+  }, [paused, todayKey]);
 
   function select(next: Selection) {
-    setCursor({ level, selection: next });
+    setCursor({ dateKey: day.dateKey, selection: next });
   }
 
   function move(offset: number) {
@@ -74,18 +98,20 @@ export function Game() {
     haptics.selection();
   }
 
-  function chooseLevel(index: number) {
-    if (paused || !loaded || index === level) return;
+  function chooseDay(index: number) {
+    if (paused || !loaded || index === dayIndex) return;
+    const target = schedule[index];
+    if (!target) return;
     setCursor(null);
     setMarks([]);
     setFeedback('');
     setOverlay(null);
-    setSave((previous) => ({ ...previous, level: index }));
+    setSave((previous) => ({ ...previous, selectedDate: target.dateKey }));
     haptics.selection();
   }
 
   function storeBoard(next: Letters, nextSelection: Selection, changed: number) {
-    setSave((previous) => ({ ...previous, boards: { ...previous.boards, [level]: next } }));
+    setSave((previous) => ({ ...previous, boards: { ...previous.boards, [day.dateKey]: next } }));
     select(nextSelection);
     setMarks((previous) => previous.filter((cell) => cell !== changed));
     setFeedback('');
@@ -114,7 +140,7 @@ export function Game() {
 
   function restart() {
     if (paused || !loaded) return;
-    setSave((previous) => ({ ...previous, boards: { ...previous.boards, [level]: {} } }));
+    setSave((previous) => ({ ...previous, boards: { ...previous.boards, [day.dateKey]: {} } }));
     setCursor(null);
     setMarks([]);
     setFeedback('');
@@ -130,28 +156,45 @@ export function Game() {
             <View style={styles.markRow}><View style={styles.markEmpty} /><View style={styles.markCream} /></View>
           </View>
           <View style={styles.brand}>
-            <Text style={styles.brandKicker}>THE MINI COLLECTION</Text>
+            <Text style={styles.brandKicker}>7-DAY EXPERT CHALLENGE</Text>
             <Text accessibilityRole="header" style={styles.brandTitle}>Crosswords</Text>
           </View>
         </View>
 
-        <View style={[styles.levelWrap, { marginHorizontal: side }]}>
-          {puzzles.map((item, index) => (
-            <Pressable key={item.title} testID={`level-${index + 1}`} accessibilityRole="tab"
-              accessibilityState={{ selected: index === level, disabled: !loaded }}
-              accessibilityLabel={`Level ${index + 1}, ${item.difficulty}${complete[index] ? ', solved' : ''}`}
-              disabled={!loaded} onPress={() => chooseLevel(index)}
-              style={({ pressed }) => [styles.levelTab, compact && styles.levelTabCompact, level === index && styles.levelTabActive, pressed && styles.pressed]}>
-              <Text style={[styles.levelIndex, level === index && styles.levelIndexActive]}>{complete[index] ? '✓' : digits(index + 1)}</Text>
-              <Text style={[styles.levelText, level === index && styles.levelTextActive]} numberOfLines={1}>{item.difficulty}</Text>
-            </Pressable>
-          ))}
+        <View style={[styles.dayWrap, { marginHorizontal: side }]} accessibilityRole="tablist">
+          {schedule.map((item, index) => {
+            const active = index === dayIndex;
+            const done = complete[index] ?? false;
+            return (
+              <Pressable key={item.dateKey} testID={`day-${item.dateKey}`} accessibilityRole="tab"
+                accessibilityState={{ selected: active, disabled: !loaded }}
+                accessibilityLabel={`${item.isToday ? 'Today, ' : ''}${item.puzzle.dayFull}, ${item.dateLabel}, ${item.puzzle.title}${done ? ', solved' : ''}`}
+                disabled={!loaded} onPress={() => chooseDay(index)}
+                style={({ pressed }) => [
+                  styles.dayTab,
+                  compact && styles.dayTabCompact,
+                  done && !active && styles.dayTabSolved,
+                  item.isToday && !active && styles.dayTabToday,
+                  active && styles.dayTabActive,
+                  pressed && styles.pressed,
+                ]}>
+                <Text allowFontScaling={false} numberOfLines={1} style={[styles.dayShort, item.isToday && !active && styles.dayShortToday, active && styles.dayShortActive]}>
+                  {item.puzzle.dayShort.toUpperCase()}
+                </Text>
+                <Text allowFontScaling={false} numberOfLines={1} style={[styles.dayNum, done && !active && styles.dayNumSolved, active && styles.dayNumActive, active && done && styles.dayNumActiveSolved]}>
+                  {done ? '✓' : item.dayNumber}
+                </Text>
+                <View style={[styles.todayDot, !item.isToday && styles.todayDotHidden, active && item.isToday && styles.todayDotActive]} />
+              </Pressable>
+            );
+          })}
         </View>
 
         <View style={styles.body} onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}>
-          <ScrollView key={level} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.bodyContent, { paddingHorizontal: side }, compact && styles.bodyCompact]}>
+          <ScrollView key={day.dateKey} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.bodyContent, { paddingHorizontal: side }, compact && styles.bodyCompact]}>
             <View style={styles.puzzleHeader}>
               <View style={styles.puzzleIntro}>
+                <Text style={[styles.dayMeta, day.isToday && styles.dayMetaToday]}>{dayMeta}</Text>
                 <Text accessibilityRole="header" style={[styles.puzzleTitle, compact && styles.puzzleTitleCompact]}>{puzzle.title}</Text>
                 <Text style={styles.subtitle}>{puzzle.subtitle}</Text>
               </View>
@@ -172,8 +215,8 @@ export function Game() {
               <View style={styles.winCard} accessibilityLiveRegion="polite">
                 <View style={styles.winBadge}><Text style={styles.winBadgeText}>✓</Text></View>
                 <View style={styles.winText}>
-                  <Text style={styles.winTitle}>{allSolved ? 'Collection complete!' : 'Puzzle solved!'}</Text>
-                  <Text style={styles.winCopy}>{allSolved ? 'Three puzzles, all crossed off.' : 'Nice work. Every letter fits.'}</Text>
+                  <Text style={styles.winTitle}>{allSolved ? 'Week complete!' : 'Puzzle solved!'}</Text>
+                  <Text style={styles.winCopy}>{allSolved ? 'All 7 expert challenges solved.' : `${puzzle.dayFull}’s expert grid is in the books.`}</Text>
                 </View>
               </View>
             ) : (
@@ -205,8 +248,12 @@ export function Game() {
             {solved ? (
               <View style={styles.winActions}>
                 <SmallButton label="Play again" onPress={() => setOverlay('restart')} />
-                {!allSolved && <Pressable accessibilityRole="button" onPress={() => chooseLevel((level + nextLevel + 1) % puzzles.length)}
-                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}><Text style={styles.primaryLabel}>Next puzzle  ›</Text></Pressable>}
+                {!allSolved && nextDayOffset >= 0 && (
+                  <Pressable accessibilityRole="button" onPress={() => chooseDay((dayIndex + nextDayOffset + 1) % schedule.length)}
+                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+                    <Text style={styles.primaryLabel}>Next day  ›</Text>
+                  </Pressable>
+                )}
               </View>
             ) : (
               <View style={styles.toolbar}>
@@ -229,7 +276,7 @@ export function Game() {
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <View style={styles.sheetTitles}>
-                <Text style={styles.brandKicker}>PUZZLE {digits(level + 1)}  /  {digits(puzzles.length)}</Text>
+                <Text style={styles.brandKicker}>{puzzle.dayShort.toUpperCase()}, {day.dateLabel.toUpperCase()}  ·  DAY {digits(dayIndex + 1)} / {digits(schedule.length)}</Text>
                 <Text accessibilityRole="header" style={styles.sheetTitle}>{overlay === 'clues' ? 'All clues' : 'Play again?'}</Text>
               </View>
               <SmallButton label="Close" onPress={() => setOverlay(null)} />
@@ -259,7 +306,7 @@ export function Game() {
               </>
             ) : (
               <>
-                <Text style={styles.restartCopy}>This clears the letters in this puzzle. Your other puzzles stay as they are.</Text>
+                <Text style={styles.restartCopy}>This clears the letters in this day’s puzzle. Your other days stay as they are.</Text>
                 <Pressable accessibilityRole="button" onPress={restart} style={({ pressed }) => [styles.primaryButton, styles.restartButton, pressed && styles.pressed]}>
                   <Text style={styles.primaryLabel}>Restart puzzle</Text>
                 </Pressable>
@@ -345,32 +392,42 @@ function Key({ label, name, onPress, action, compact }: { label: string; name?: 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   main: { flex: 1, width: '100%', maxWidth: 500, alignSelf: 'center' },
-  masthead: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 8, paddingBottom: 12, marginRight: 56 },
-  mastheadCompact: { paddingTop: 3, paddingBottom: 7 },
+  masthead: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingTop: 6, paddingBottom: 10, marginRight: 56 },
+  mastheadCompact: { paddingTop: 3, paddingBottom: 6 },
   mark: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.pine, justifyContent: 'center', alignItems: 'center', gap: 2 },
   markRow: { flexDirection: 'row', gap: 2 },
   markCream: { width: 7, height: 7, backgroundColor: colors.white, borderRadius: 1 },
   markGold: { width: 7, height: 7, backgroundColor: colors.gold, borderRadius: 1 },
   markEmpty: { width: 7, height: 7 },
   brand: { flexShrink: 1 },
-  brandKicker: { color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.85 },
+  brandKicker: { color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.65 },
   brandTitle: { fontFamily: serif, fontSize: 27, lineHeight: 31, fontWeight: '700', color: colors.pine },
-  levelWrap: { flexDirection: 'row', gap: 4, backgroundColor: '#EBEEE4', borderRadius: 14, padding: 4 },
-  levelTab: { flex: 1, flexDirection: 'row', gap: 6, minHeight: 39, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  levelTabCompact: { minHeight: 35 },
-  levelTabActive: { backgroundColor: colors.pine },
-  levelIndex: { fontVariant: ['tabular-nums'], fontWeight: '800', fontSize: 10, color: colors.muted },
-  levelIndexActive: { color: colors.gold },
-  levelText: { fontWeight: '700', fontSize: 12, color: colors.pine, flexShrink: 1 },
-  levelTextActive: { color: colors.white },
+  dayWrap: { flexDirection: 'row', gap: 3, backgroundColor: '#EBEEE4', borderRadius: 14, padding: 4 },
+  dayTab: { flex: 1, minHeight: 48, paddingVertical: 4, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 10 },
+  dayTabCompact: { minHeight: 44, paddingVertical: 3 },
+  dayTabToday: { backgroundColor: '#F5F0DF', borderWidth: 1, borderColor: '#DEC484' },
+  dayTabSolved: { backgroundColor: '#E1ECDC' },
+  dayTabActive: { backgroundColor: colors.pine },
+  dayShort: { fontWeight: '800', fontSize: 9, letterSpacing: 0.4, color: colors.muted, includeFontPadding: false },
+  dayShortToday: { color: colors.amber },
+  dayShortActive: { color: '#C6D6C7' },
+  dayNum: { fontVariant: ['tabular-nums'], fontWeight: '800', fontSize: 13, color: colors.pine, includeFontPadding: false },
+  dayNumSolved: { color: '#2B684A' },
+  dayNumActive: { color: colors.white },
+  dayNumActiveSolved: { color: colors.gold },
+  todayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#C98F1E' },
+  todayDotActive: { backgroundColor: colors.gold },
+  todayDotHidden: { opacity: 0 },
   body: { flex: 1 },
-  bodyContent: { paddingTop: 15, paddingBottom: 5, gap: 12 },
-  bodyCompact: { paddingTop: 9, gap: 8 },
+  bodyContent: { paddingTop: 12, paddingBottom: 5, gap: 10 },
+  bodyCompact: { paddingTop: 8, gap: 7 },
   puzzleHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   puzzleIntro: { flex: 1 },
-  puzzleTitle: { fontFamily: serif, fontSize: 26, fontWeight: '700', color: colors.pine },
-  puzzleTitleCompact: { fontSize: 23 },
-  subtitle: { fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 2 },
+  dayMeta: { color: colors.muted, fontWeight: '800', fontSize: 10, letterSpacing: 1.1, marginBottom: 1 },
+  dayMetaToday: { color: colors.amber },
+  puzzleTitle: { fontFamily: serif, fontSize: 24, fontWeight: '700', color: colors.pine },
+  puzzleTitleCompact: { fontSize: 21 },
+  subtitle: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
   meter: { gap: 5, minWidth: 55, alignItems: 'stretch' },
   meterNumber: { textAlign: 'right', fontSize: 12, fontWeight: '800', color: colors.pine, fontVariant: ['tabular-nums'] },
   meterTotal: { color: colors.muted, fontWeight: '600' },
@@ -398,7 +455,7 @@ const styles = StyleSheet.create({
   clueText: { color: colors.pine, fontSize: 15, lineHeight: 20, fontWeight: '600' },
   arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
   arrowGlyph: { color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginTop: -5 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginTop: -4 },
   smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#EDF0E6' },
   smallButtonLabel: { color: colors.pine, fontSize: 12, fontWeight: '800' },
   feedback: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, lineHeight: 14 },

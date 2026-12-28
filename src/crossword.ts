@@ -1,4 +1,4 @@
-import type { PuzzleSpec } from './puzzles';
+import type { DailyPuzzleSpec, PuzzleSpec } from './puzzles';
 
 export type Direction = 'Across' | 'Down';
 export type Entry = { id: string; number: number; direction: Direction; cells: number[]; clue: string };
@@ -6,7 +6,9 @@ export type Selection = { entry: Entry; cell: number };
 
 type Tile = { answer: string; number?: number; Across?: Entry; Down?: Entry };
 
-export function buildPuzzle(spec: PuzzleSpec) {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+export function buildPuzzle<T extends PuzzleSpec>(spec: T) {
   const height = spec.rows.length;
   const width = spec.rows[0]!.length;
   const tiles: (Tile | null)[] = Array.from(spec.rows.join(''), (answer) => answer === '#' ? null : { answer });
@@ -37,8 +39,48 @@ export function buildPuzzle(spec: PuzzleSpec) {
   return { ...spec, width, height, tiles, groups, entries: [...groups.Across, ...groups.Down], total: tiles.filter(Boolean).length };
 }
 
-export type Puzzle = ReturnType<typeof buildPuzzle>;
+export type Puzzle = ReturnType<typeof buildPuzzle<PuzzleSpec>>;
+export type DailyPuzzle = ReturnType<typeof buildPuzzle<DailyPuzzleSpec>>;
 export type Letters = Record<number, string>;
+
+export type ScheduledDay = {
+  dateKey: string;
+  dayNumber: number;
+  dateLabel: string;
+  isToday: boolean;
+  puzzle: DailyPuzzle;
+};
+
+export function formatLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function buildWeeklySchedule(
+  specs: readonly DailyPuzzleSpec[],
+  referenceDate: Date = new Date(),
+): ScheduledDay[] {
+  const byDayOfWeek = new Map<number, DailyPuzzleSpec>(specs.map((spec) => [spec.dayOfWeek, spec]));
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth();
+  const startDay = referenceDate.getDate();
+
+  return Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(year, month, startDay + offset, 12, 0, 0, 0);
+    const spec = byDayOfWeek.get(date.getDay());
+    if (!spec) throw new Error(`Missing daily puzzle for dayOfWeek ${date.getDay()}`);
+    const dayNumber = date.getDate();
+    return {
+      dateKey: formatLocalDateKey(date),
+      dayNumber,
+      dateLabel: `${MONTHS[date.getMonth()]!} ${dayNumber}`,
+      isToday: offset === 0,
+      puzzle: buildPuzzle(spec),
+    };
+  });
+}
 
 export function isSolved(puzzle: Puzzle, letters: Letters) {
   return puzzle.tiles.every((tile, cell) => !tile || tile.answer === letters[cell]);

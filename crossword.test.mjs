@@ -1,20 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advance, buildPuzzle, erase, isSolved, openEntry, selectTile, toggleDirection, wrongCells } from './src/crossword.ts';
-import { puzzleSpecs } from './src/puzzles.ts';
+import {
+  advance,
+  buildPuzzle,
+  buildWeeklySchedule,
+  erase,
+  formatLocalDateKey,
+  isSolved,
+  openEntry,
+  selectTile,
+  toggleDirection,
+  wrongCells,
+} from './src/crossword.ts';
+import { dailyPuzzleSpecs } from './src/puzzles.ts';
 
-const puzzles = puzzleSpecs.map(buildPuzzle);
+const puzzles = dailyPuzzleSpecs.map(buildPuzzle);
 
-test('the collection has three boards of increasing size', () => {
-  assert.equal(puzzles.length, 3);
-  const sizes = puzzles.map(({ total }) => total);
-  assert.deepEqual(sizes, [...new Set(sizes)].sort((a, b) => a - b));
+test('the weekly collection has 7 unique Expert 7x7 puzzles covering all 7 days of the week', () => {
+  assert.equal(puzzles.length, 7);
+  const days = new Set(puzzles.map((puzzle) => puzzle.dayOfWeek));
+  assert.deepEqual([...days].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6]);
+
+  const ids = new Set(puzzles.map((puzzle) => puzzle.id));
+  assert.equal(ids.size, 7);
+
+  const layouts = new Set(puzzles.map((puzzle) => puzzle.rows.map((row) => row.replace(/[A-Z]/g, '.')).join('/')));
+  assert.equal(layouts.size, 7, 'each day should have a distinct grid layout');
+
+  for (const puzzle of puzzles) {
+    assert.equal(puzzle.width, 7);
+    assert.equal(puzzle.height, 7);
+    assert.equal(puzzle.difficulty, 'Expert');
+  }
 });
 
 const seenAnswers = new Set();
 for (const puzzle of puzzles) {
-  test(`${puzzle.title}: one connected, fully checked grid with a clue for every entry`, () => {
-    assert.ok(puzzle.rows.every((row) => row.length === puzzle.width && /^[A-Z#]+$/.test(row)));
+  test(`${puzzle.dayFull} (${puzzle.title}): connected, fully checked 7x7 grid with exact numbering and unique entries`, () => {
+    assert.equal(puzzle.rows.length, 7);
+    assert.ok(puzzle.rows.every((row) => row.length === 7 && /^[A-Z#]+$/.test(row)));
     const first = puzzle.tiles.findIndex(Boolean);
     const visited = new Set([first]);
     const queue = [first];
@@ -30,19 +54,23 @@ for (const puzzle of puzzles) {
       }
     }
     assert.equal(visited.size, puzzle.total);
+
+    let longEntries = 0;
     for (const [direction, clues] of [['Across', puzzle.across], ['Down', puzzle.down]]) {
       assert.deepEqual(puzzle.groups[direction].map((entry) => String(entry.number)), Object.keys(clues));
       for (const entry of puzzle.groups[direction]) {
-        assert.ok(entry.cells.length >= 3);
+        assert.ok(entry.cells.length >= 3, `${entry.id} shorter than 3`);
+        if (entry.cells.length >= 6) longEntries++;
         assert.ok(entry.clue.trim());
         const answer = entry.cells.map((i) => puzzle.tiles[i].answer).join('');
         assert.ok(!seenAnswers.has(answer), `repeated answer ${answer}`);
         seenAnswers.add(answer);
       }
     }
+    assert.ok(longEntries >= 4, `${puzzle.title} should include rich 6/7-letter marquee entries`);
   });
 
-  test(`${puzzle.title}: entry navigation can fill the whole puzzle and accepts only correct letters`, () => {
+  test(`${puzzle.dayFull} (${puzzle.title}): entry navigation fills the puzzle and validates letters`, () => {
     const letters = {};
     let selection = openEntry(puzzle.entries[0], letters);
     assert.equal(selectTile(puzzle, selection, selection.cell).entry.direction, 'Down');
@@ -91,4 +119,45 @@ test('toggleDirection switches between Across and Down on the same square', () =
   const unchanged = toggleDirection(withoutCrossing, start);
   assert.equal(unchanged.entry, start.entry);
   assert.equal(unchanged.cell, start.cell);
+});
+
+test('buildWeeklySchedule produces 7 rolling days across a year rollover', () => {
+  const start = new Date(2026, 11, 28, 9, 30, 0); // Monday, Dec 28, 2026
+  assert.equal(formatLocalDateKey(start), '2026-12-28');
+
+  const week = buildWeeklySchedule(dailyPuzzleSpecs, start);
+  assert.equal(week.length, 7);
+  assert.deepEqual(week.map((day) => day.dateKey), [
+    '2026-12-28',
+    '2026-12-29',
+    '2026-12-30',
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-03',
+  ]);
+  assert.deepEqual(week.map((day) => day.dayNumber), [28, 29, 30, 31, 1, 2, 3]);
+  assert.deepEqual(week.map((day) => day.dateLabel), [
+    'Dec 28',
+    'Dec 29',
+    'Dec 30',
+    'Dec 31',
+    'Jan 1',
+    'Jan 2',
+    'Jan 3',
+  ]);
+  assert.deepEqual(week.map((day) => day.isToday), [true, false, false, false, false, false, false]);
+  assert.deepEqual(week.map((day) => day.puzzle.dayOfWeek), [1, 2, 3, 4, 5, 6, 0]);
+  assert.deepEqual(week.map((day) => day.puzzle.id), ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+});
+
+test('buildWeeklySchedule starts on any mid-week local day and wraps cleanly', () => {
+  const thursday = new Date(2026, 5, 11, 15, 45, 0); // Thursday, Jun 11, 2026
+  const week = buildWeeklySchedule(dailyPuzzleSpecs, thursday);
+  assert.equal(week.length, 7);
+  assert.equal(week[0].isToday, true);
+  assert.equal(week[0].dateKey, '2026-06-11');
+  assert.equal(week[0].dateLabel, 'Jun 11');
+  assert.deepEqual(week.map((day) => day.puzzle.dayOfWeek), [4, 5, 6, 0, 1, 2, 3]);
+  assert.deepEqual(week.map((day) => day.puzzle.id), ['thu', 'fri', 'sat', 'sun', 'mon', 'tue', 'wed']);
 });

@@ -1,6 +1,6 @@
 # Crosswords
 
-Three bite-sized crossword puzzles for Wylnn. Tap a square to select an entry, tap it again to switch direction, and use the built-in keyboard to fill the grid. The clue list jumps to any entry, and Check marks any wrong letters without revealing the answer. Progress is saved separately for each puzzle.
+A 7-day Expert mini crossword challenge for Wylnn, with a fresh 7×7 puzzle for each day of the rolling week starting from Today. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The clue list jumps to any entry, and Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
 
 ## Develop
 
