@@ -36,9 +36,7 @@ export type ThemeColors = {
   tileSolved: string;
   cluePressed: string;
   smallButton: string;
-  keyBorder: string;
   keyAction: string;
-  keyActionBorder: string;
   overlay: string;
   winCardBg: string;
   winCardTitle: string;
@@ -46,29 +44,11 @@ export type ThemeColors = {
   winBadgeBg: string;
   winBadgeText: string;
   primaryBtnBg: string;
-  primaryBtnEdge: string;
   primaryBtnText: string;
   markBg: string;
   markCream: string;
   boardFrame: string;
   tileBorder: string;
-  /** The sides of the slab, the blocks and the raised blocks, from low to high, and the edges of their tops. */
-  slabLow: string;
-  slabHigh: string;
-  slabTop: string;
-  blockLow: string;
-  blockHigh: string;
-  wordLow: string;
-  wordHigh: string;
-  currentLow: string;
-  currentHigh: string;
-  wrongLow: string;
-  wrongHigh: string;
-  face: string;
-  faceEdge: string;
-  wordEdge: string;
-  currentEdge: string;
-  boardShadow: string;
   activeTabBg: string;
   activeTabText: string;
   activeTabSolvedText: string;
@@ -108,15 +88,14 @@ type Seeds = {
   red: string;
   blush: string;
   blushCurrent: string;
-  /** Behind the squares, the lines between them, and the rim of the 3D board. */
+  /** Behind the squares, and the lines between them. */
   frame: string;
   grid: string;
-  slab: string;
   confetti: readonly string[];
 };
 
 /** A color between two others, both as #RRGGBB. */
-export function mix(from: string, to: string, amount: number) {
+function mix(from: string, to: string, amount: number) {
   const channel = (at: number) => {
     const [a, b] = [from, to].map((color) => parseInt(color.slice(at, at + 2), 16)) as [number, number];
     return Math.round(a + (b - a) * amount).toString(16).padStart(2, '0');
@@ -128,7 +107,7 @@ const shade = (color: string, amount: number) => mix(color, '#000000', amount);
 const tint = (color: string, amount: number) => mix(color, '#FFFFFF', amount);
 
 function vibe(seeds: Seeds): ThemeColors {
-  const { dark, paper, card, ink, muted, spot, line, panel, button, word, cursor, onCursor, solved, accent, onAccent, good, red, blush, blushCurrent, frame, grid, slab, confetti } = seeds;
+  const { dark, paper, card, ink, muted, spot, line, panel, button, word, cursor, onCursor, solved, accent, onAccent, good, red, blush, blushCurrent, frame, grid, confetti } = seeds;
   const win = dark ? word : ink;
   const onWin = dark ? ink : card;
   return {
@@ -144,9 +123,7 @@ function vibe(seeds: Seeds): ThemeColors {
     tileSolved: solved,
     cluePressed: mix(card, word, 0.5),
     smallButton: button,
-    keyBorder: dark ? shade(paper, 0.4) : mix(panel, ink, 0.28),
     keyAction: dark ? tint(card, 0.09) : mix(panel, ink, 0.12),
-    keyActionBorder: dark ? shade(paper, 0.3) : mix(panel, ink, 0.38),
     overlay: dark ? '#000000B8' : `${ink}A6`,
     winCardBg: win,
     winCardTitle: onWin,
@@ -154,28 +131,11 @@ function vibe(seeds: Seeds): ThemeColors {
     winBadgeBg: cursor,
     winBadgeText: onCursor,
     primaryBtnBg: accent,
-    primaryBtnEdge: shade(accent, 0.45),
     primaryBtnText: onAccent,
     markBg: accent,
     markCream: onAccent,
     boardFrame: frame,
     tileBorder: grid,
-    slabLow: shade(slab, 0.6),
-    slabHigh: shade(slab, 0.18),
-    slabTop: slab,
-    blockLow: dark ? shade(card, 0.55) : mix(card, ink, 0.55),
-    blockHigh: dark ? tint(card, 0.14) : mix(card, ink, 0.28),
-    wordLow: dark ? shade(word, 0.45) : mix(word, ink, 0.55),
-    wordHigh: dark ? tint(word, 0.2) : mix(word, ink, 0.28),
-    currentLow: shade(cursor, 0.45),
-    currentHigh: shade(cursor, 0.16),
-    wrongLow: dark ? shade(blushCurrent, 0.35) : red,
-    wrongHigh: dark ? tint(blushCurrent, 0.2) : mix(blushCurrent, red, 0.45),
-    face: card,
-    faceEdge: dark ? mix(card, grid, 0.6) : tint(card, 0.6),
-    wordEdge: tint(word, dark ? 0.16 : 0.5),
-    currentEdge: tint(cursor, 0.45),
-    boardShadow: dark ? '#000000A6' : `${ink}59`,
     activeTabBg: accent,
     activeTabText: onAccent,
     activeTabSolvedText: onAccent,
@@ -215,9 +175,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     tileSolved: '#EDF3E6',
     cluePressed: '#EDF2E6',
     smallButton: '#EDF0E6',
-    keyBorder: '#B3C1AF',
     keyAction: '#CFDECC',
-    keyActionBorder: '#9DB49B',
     overlay: '#142B22A6',
     winCardBg: '#18392E',
     winCardTitle: '#FFFDF7',
@@ -225,28 +183,11 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     winBadgeBg: '#F3CC78',
     winBadgeText: '#18392E',
     primaryBtnBg: '#18392E',
-    primaryBtnEdge: '#08150F',
     primaryBtnText: '#FFFDF7',
     markBg: '#18392E',
     markCream: '#FFFDF7',
     boardFrame: '#18392E',
     tileBorder: '#18392E',
-    slabLow: '#12332A',
-    slabHigh: '#2C6550',
-    slabTop: '#3B7A62',
-    blockLow: '#6F8A78',
-    blockHigh: '#B4C4B0',
-    wordLow: '#5C8A6B',
-    wordHigh: '#9CC09C',
-    currentLow: '#A36F12',
-    currentHigh: '#D59E3A',
-    wrongLow: '#99493C',
-    wrongHigh: '#CF7F70',
-    face: '#FFFDF7',
-    faceEdge: '#FFFFFF',
-    wordEdge: '#EFF6EC',
-    currentEdge: '#FBE3AE',
-    boardShadow: '#142B2259',
     activeTabBg: '#18392E',
     activeTabText: '#FFFDF7',
     activeTabSolvedText: '#F3CC78',
@@ -281,9 +222,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     tileSolved: '#1E3529',
     cluePressed: '#25382F',
     smallButton: '#23332B',
-    keyBorder: '#0A100D',
     keyAction: '#2A3E34',
-    keyActionBorder: '#121D17',
     overlay: '#000000B8',
     winCardBg: '#1F3B2E',
     winCardTitle: '#F5F8F4',
@@ -291,28 +230,11 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     winBadgeBg: '#D9AA46',
     winBadgeText: '#111A16',
     primaryBtnBg: '#3D8862',
-    primaryBtnEdge: '#24543C',
     primaryBtnText: '#FFFDF7',
     markBg: '#254537',
     markCream: '#ECF2EC',
     boardFrame: '#090E0C',
     tileBorder: '#31463C',
-    slabLow: '#15271F',
-    slabHigh: '#2C4B3D',
-    slabTop: '#3D6553',
-    blockLow: '#0F1814',
-    blockHigh: '#3A5146',
-    wordLow: '#16291F',
-    wordHigh: '#4C7A63',
-    currentLow: '#7A5812',
-    currentHigh: '#B5872B',
-    wrongLow: '#4A1C19',
-    wrongHigh: '#8C4640',
-    face: '#25372E',
-    faceEdge: '#3F574B',
-    wordEdge: '#3B6350',
-    currentEdge: '#EFC874',
-    boardShadow: '#000000A6',
     activeTabBg: '#D9AA46',
     activeTabText: '#111A16',
     activeTabSolvedText: '#111A16',
@@ -331,7 +253,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     word: '#44317F', cursor: '#CC5BCD', onCursor: '#14061C', solved: '#2B2350',
     accent: '#8B5CF6', onAccent: '#FFFFFF', good: '#7CF5D0',
     red: '#FF9A9A', blush: '#4D1F28', blushCurrent: '#8A2F3D',
-    frame: '#050509', grid: '#3A3A4B', slab: '#6D45D9',
+    frame: '#050509', grid: '#3A3A4B',
     confetti: ['#8B5CF6', '#CC5BCD', '#FFFFFF', '#7CF5D0', '#FF5CA8', '#C4B0FF'],
   }),
   boyish: vibe({
@@ -341,7 +263,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     word: '#B9DBFF', cursor: '#FF9F45', onCursor: '#12305C', solved: '#D3F3E6',
     accent: '#1D5FC4', onAccent: '#FFFFFF', good: '#0E6A5B',
     red: '#B3201A', blush: '#FFD9D5', blushCurrent: '#FFB1A9',
-    frame: '#12305C', grid: '#12305C', slab: '#2F74D6',
+    frame: '#12305C', grid: '#12305C',
     confetti: ['#1D5FC4', '#FF9F45', '#59B8FF', '#FFD23F', '#E5383B', '#FFFFFF', '#2EC4B6'],
   }),
   // Mistakes are peach here, because pink ones would look like the active word.
@@ -352,10 +274,10 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     word: '#FFCBE1', cursor: '#C6A0FF', onCursor: '#431233', solved: '#F3E6FF',
     accent: '#CF2E7F', onAccent: '#FFFFFF', good: '#7A3FB8',
     red: '#9C3A00', blush: '#FFE0C2', blushCurrent: '#FFBE85',
-    frame: '#7A2A5C', grid: '#B05C8C', slab: '#E86AA6',
+    frame: '#7A2A5C', grid: '#B05C8C',
     confetti: ['#FF6FAE', '#C6A0FF', '#FFC2DD', '#FFD76E', '#FFFFFF', '#CF2E7F', '#9BE3DE'],
   }),
-  // Leaves around a wooden board.
+  // Leaves, with wooden lines around the squares.
   nature: vibe({
     dark: false,
     paper: '#DDEBCB', card: '#FFFBEE', ink: '#2F2A16', muted: '#4C5030', spot: '#7F4A12', line: '#C2CFA4',
@@ -363,7 +285,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     word: '#C6E5A0', cursor: '#F5A31F', onCursor: '#2F2A16', solved: '#E3F0C8',
     accent: '#3F6B22', onAccent: '#FFFBEE', good: '#31591A',
     red: '#9E2A16', blush: '#F9D3C2', blushCurrent: '#F0A78E',
-    frame: '#5A3A1E', grid: '#7A5530', slab: '#8F6236',
+    frame: '#5A3A1E', grid: '#7A5530',
     confetti: ['#5E9732', '#A9D47A', '#FFC53A', '#E2703A', '#8F6236', '#FFFBEE', '#6FB7D9'],
   }),
   cyberpunk: vibe({
@@ -373,7 +295,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
     word: '#7A0F72', cursor: '#FCEE21', onCursor: '#16042E', solved: '#083F4F',
     accent: '#FF2E9A', onAccent: '#1C0220', good: '#3DFFB0',
     red: '#FF9C7A', blush: '#5A1D12', blushCurrent: '#99341C',
-    frame: '#04010C', grid: '#1794AD', slab: '#12B5D1',
+    frame: '#04010C', grid: '#1794AD',
     confetti: ['#FF2E9A', '#22E6FF', '#FCEE21', '#3DFFB0', '#9D4DFF', '#FFFFFF'],
   }),
   // Shades of gray on black, with a red pen for mistakes.
@@ -385,7 +307,7 @@ export const themes: Record<ThemeMode, ThemeColors> = {
       word: '#505050', cursor: '#F5F5F5', onCursor: '#111111', solved: '#3A3A3A',
       accent: '#F5F5F5', onAccent: '#111111', good: '#D6D6D6',
       red: '#FF8F87', blush: '#4A1F1C', blushCurrent: '#8A302A',
-      frame: '#000000', grid: '#4C4C4C', slab: '#9A9A9A',
+      frame: '#000000', grid: '#4C4C4C',
       confetti: ['#FFFFFF', '#DADADA', '#B5B5B5', '#8F8F8F', '#6A6A6A'],
     }),
     // Not the white of the buttons, because the thumb on it is white too.

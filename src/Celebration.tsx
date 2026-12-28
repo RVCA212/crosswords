@@ -15,8 +15,6 @@ type ConfettiPiece = {
   color: number;
   rotation: number;
   vRot: number;
-  tumblePhase: number;
-  tumbleSpeed: number;
   swayPhase: number;
   swaySpeed: number;
   swayAmp: number;
@@ -79,8 +77,6 @@ function createConfetti(width: number, height: number): ConfettiPiece[] {
       color: i,
       rotation: Math.random() * 360,
       vRot: (Math.random() - 0.5) * 340,
-      tumblePhase: Math.random() * Math.PI * 2,
-      tumbleSpeed: 5 + Math.random() * 7,
       swayPhase: Math.random() * Math.PI * 2,
       swaySpeed: 2 + Math.random() * 3,
       swayAmp: 22 + Math.random() * 38,
@@ -137,8 +133,7 @@ function createLadybugs(width: number, height: number): Ladybug[] {
   return bugs;
 }
 
-/** Shaded like a dome with a shadow under it, or in plain colors when the game is flat. */
-function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
+function LadybugView({ bug }: { bug: Ladybug }) {
   const s = bug.size;
   const headingDeg = (bug.angle * 180) / Math.PI + 90;
   const strideA = Math.sin(bug.legPhase) * 14;
@@ -164,24 +159,6 @@ function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
         justifyContent: 'center',
       }}
     >
-      {/* Ground drop shadow for 3D depth */}
-      {!flat && (
-        <View
-          style={{
-            position: 'absolute',
-            width: bodyW * 0.96,
-            height: bodyH * 0.96,
-            borderRadius: bodyW * 0.5,
-            backgroundColor: 'rgba(0, 0, 0, 0.28)',
-            transform: [
-              { translateX: s * 0.09 },
-              { translateY: s * 0.13 },
-              { rotate: `${headingDeg}deg` },
-            ],
-          }}
-        />
-      )}
-
       {/* Rotating ladybug body */}
       <View
         style={{
@@ -244,7 +221,7 @@ function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
           }}
         />
 
-        {/* Glossy black head + pronotum */}
+        {/* Black head + pronotum */}
         <View
           style={{
             position: 'absolute',
@@ -255,8 +232,6 @@ function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
             backgroundColor: '#1B191B',
             alignItems: 'center',
             justifyContent: 'center',
-            borderBottomWidth: flat ? 0 : 1,
-            borderColor: '#0B0A0B',
           }}
         >
           {/* Two tiny white pronotum dots */}
@@ -284,7 +259,7 @@ function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
           />
         </View>
 
-        {/* 3D Domed Red Shell */}
+        {/* Red shell */}
         <View
           style={{
             position: 'absolute',
@@ -292,42 +267,10 @@ function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
             width: bodyW,
             height: bodyH * 0.84,
             borderRadius: bodyW * 0.5,
-            backgroundColor: flat ? bug.tint : '#9E1418',
+            backgroundColor: bug.tint,
             overflow: 'hidden',
-            borderWidth: flat ? 0 : 1,
-            borderColor: '#6D0D10',
           }}
         >
-          {!flat && (
-            <>
-              {/* Inner 3D spherical lit dome (offset slightly top-left for 3D shading) */}
-              <View
-                style={{
-                  position: 'absolute',
-                  left: -bodyW * 0.06,
-                  top: -bodyH * 0.06,
-                  width: bodyW * 0.94,
-                  height: bodyH * 0.78,
-                  borderRadius: bodyW * 0.48,
-                  backgroundColor: bug.tint,
-                }}
-              />
-
-              {/* Soft lighter upper dome highlight */}
-              <View
-                style={{
-                  position: 'absolute',
-                  left: bodyW * 0.08,
-                  top: bodyH * 0.04,
-                  width: bodyW * 0.62,
-                  height: bodyH * 0.44,
-                  borderRadius: bodyW * 0.32,
-                  backgroundColor: 'rgba(255, 118, 96, 0.36)',
-                }}
-              />
-            </>
-          )}
-
           {/* Center wing seam */}
           <View
             style={{
@@ -363,35 +306,6 @@ function LadybugView({ bug, flat }: { bug: Ladybug; flat: boolean }) {
               }}
             />
           ))}
-
-          {!flat && (
-            <>
-              {/* Glossy 3D specular reflection on top-left of dome */}
-              <View
-                style={{
-                  position: 'absolute',
-                  left: bodyW * 0.16,
-                  top: bodyH * 0.09,
-                  width: bodyW * 0.26,
-                  height: bodyH * 0.16,
-                  borderRadius: bodyW * 0.2,
-                  backgroundColor: 'rgba(255, 255, 255, 0.56)',
-                  transform: [{ rotate: '-28deg' }],
-                }}
-              />
-              <View
-                style={{
-                  position: 'absolute',
-                  left: bodyW * 0.13,
-                  top: bodyH * 0.27,
-                  width: bodyW * 0.09,
-                  height: bodyW * 0.09,
-                  borderRadius: bodyW * 0.05,
-                  backgroundColor: 'rgba(255, 255, 255, 0.42)',
-                }}
-              />
-            </>
-          )}
         </View>
       </View>
     </View>
@@ -402,14 +316,12 @@ export function Celebration({
   celebrationId,
   width,
   height,
-  flat,
   colors,
   onDone,
 }: {
   celebrationId: number;
   width: number;
   height: number;
-  flat: boolean;
   colors: readonly string[];
   onDone: () => void;
 }) {
@@ -462,7 +374,6 @@ export function Celebration({
       p.x += (p.vx + Math.sin(p.swayPhase + t * p.swaySpeed) * p.swayAmp) * dt;
       p.y += p.vy * dt;
       p.rotation += p.vRot * dt;
-      p.tumblePhase += p.tumbleSpeed * dt;
     }
 
     for (const b of bugsRef.current) {
@@ -494,7 +405,6 @@ export function Celebration({
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fadeOut }]}>
       {confettiRef.current.map((p) => {
         if (t < p.delay || p.y > height + 40) return null;
-        const scaleY = flat ? 1 : 0.25 + Math.abs(Math.cos(p.tumblePhase)) * 0.75;
         return (
           <View
             key={p.id}
@@ -506,7 +416,7 @@ export function Celebration({
               height: p.sizeH,
               backgroundColor: colors[p.color % colors.length],
               borderRadius: p.shape === 'circle' ? p.sizeW / 2 : 1.5,
-              transform: [{ rotate: `${p.rotation}deg` }, { scaleY }],
+              transform: [{ rotate: `${p.rotation}deg` }],
             }}
           />
         );
@@ -517,7 +427,7 @@ export function Celebration({
         if (b.x < -b.size * 2 || b.x > width + b.size * 2 || b.y < -b.size * 2 || b.y > height + b.size * 2) {
           return null;
         }
-        return <LadybugView key={b.id} bug={b} flat={flat} />;
+        return <LadybugView key={b.id} bug={b} />;
       })}
     </View>
   );

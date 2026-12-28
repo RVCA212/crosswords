@@ -1,6 +1,6 @@
 # Crosswords
 
-A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the Easter egg button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The game starts in a flat 2D look, and Settings has a 3D look as well, and a choice of vibes: Light, Dark, Wylnn, Boyish, Girlish, Nature, Cyberpunk and Monochrome. In 3D, the active word rises out of it, and dragging the board turns it to look around, until you let go. Check marks any wrong letters without revealing the answer. The light bulb reveals a letter or a word, which leaves a corner mark on those squares. Settings can hide the light bulb. A timer starts with the first letter, and solving a puzzle on days in a row builds a streak. Progress is saved separately for each calendar day.
+A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the Easter egg button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. Settings has a choice of vibes: Light, Dark, Wylnn, Boyish, Girlish, Nature, Cyberpunk and Monochrome. Check marks any wrong letters without revealing the answer. The light bulb reveals a letter or a word, which leaves a corner mark on those squares. Settings can hide the light bulb. A timer starts with the first letter, and solving a puzzle on days in a row builds a streak. Progress is saved separately for each calendar day.
 
 ## Add a day
 
@@ -15,7 +15,7 @@ Write the meaning, example and origin in your own words: Merriam-Webster's texts
 
 ## Add a vibe
 
-Give it an id, a name and three emojis in `vibes`, in `src/theme.ts`, and its main colors in `themes`. The `vibe` function works out the other colors, such as the sides of the 3D blocks, and Settings shows the new vibe by itself. Players see the emojis, and screen readers say the name. `npm test` checks that its text is readable and that the squares of the active word stand out. Keep the ids that exist: they are in the players' saved settings.
+Give it an id, a name and three emojis in `vibes`, in `src/theme.ts`, and its main colors in `themes`. The `vibe` function works out the other colors, and Settings shows the new vibe by itself. Players see the emojis, and screen readers say the name. `npm test` checks that its text is readable and that the squares of the active word stand out. Keep the ids that exist: they are in the players' saved settings.
 
 ## Develop
 
@@ -46,10 +46,8 @@ Every release needs a higher `version` in `wylnn.json`.
 - `wylnn.json`: the game's id, name, version, icon and catalog listing.
 - `src/index.tsx`: registers the game with Wylnn.
 - `src/Game.tsx`: the game itself.
-- `src/Board.tsx`: the 3D board, drawn as stacks of flat slices in one tilted plane.
-- `src/FlatBoard.tsx`: the board of the 2D look.
+- `src/Board.tsx`: the board.
 - `src/theme.ts`: the vibes and their colors.
-- `src/scene.ts`: the math of the 3D board: its camera, the heights of its blocks and the square under a tap.
 - `src/crossword.ts`: the rules: building grids, moving around them and the schedule of days.
 - `src/puzzles.ts`: the puzzles, with their clues and Words of the Day.
 - `assets/celebration.mp3`: the cheer for a solved puzzle, mixed from CC0 recordings on Freesound by Sadiquecat (810904),

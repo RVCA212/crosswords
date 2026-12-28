@@ -21,7 +21,6 @@ import {
   wrongCells,
 } from './src/crossword.ts';
 import { dailyPuzzleSpecs } from './src/puzzles.ts';
-import { HEIGHTS, REACH, REST, blockRuns, bounds, cameraDistance, cellAt, growth, lean, project, unproject } from './src/scene.ts';
 import { themes, vibes } from './src/theme.ts';
 
 const puzzles = dailyPuzzleSpecs.map(buildPuzzle);
@@ -271,58 +270,6 @@ test('times show as minutes and seconds, with hours when there are any', () => {
   assert.equal(formatTime(75), '1:15');
   assert.equal(formatTime(3600), '1:00:00');
   assert.equal(formatTime(3725), '1:02:05');
-});
-
-const poses = [REST, { pitch: REST.pitch + REACH.pitch, yaw: REACH.yaw }, { pitch: REST.pitch - REACH.pitch, yaw: -REACH.yaw }];
-const near = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-9);
-
-test('a place on the screen leads back to the point of the 3D board that shows up there', () => {
-  const distance = cameraDistance(puzzles[0]);
-  for (const pose of poses) {
-    for (const height of [0, HEIGHTS.block, HEIGHTS.block + HEIGHTS.word]) {
-      for (const point of [{ x: 0, y: 0 }, { x: -5.5, y: 5 }, { x: 4, y: -5.5 }]) {
-        near(unproject(project(point, height, pose, distance), height, pose, distance), point);
-      }
-    }
-  }
-});
-
-test('a slice moved within the plane of the resting board is where the camera sees it', () => {
-  const distance = cameraDistance(puzzles[0]);
-  for (const height of [-HEIGHTS.slab, HEIGHTS.block, HEIGHTS.block + HEIGHTS.word]) {
-    const grow = growth(height, distance);
-    const { x, y } = lean(REST);
-    for (const point of [{ x: -5.5, y: 5 }, { x: 4, y: -5.5 }]) {
-      const slice = { x: point.x * grow + x * height * grow, y: point.y * grow + y * height * grow };
-      near(project(slice, 0, REST, distance), project(point, height, REST, distance));
-    }
-  }
-});
-
-test('a tap picks the square whose top is there, also on a turned board and on raised words', () => {
-  const distance = cameraDistance(puzzles[0]);
-  for (const puzzle of puzzles) {
-    const [entry] = puzzle.entries;
-    const raised = { word: entry.cells, current: entry.cells[0] };
-    puzzle.tiles.forEach((tile, cell) => {
-      const middle = { x: (cell % puzzle.width) + 0.5 - puzzle.width / 2, y: Math.floor(cell / puzzle.width) + 0.5 - puzzle.height / 2 };
-      const height = !tile ? 0 : HEIGHTS.block + (entry.cells.includes(cell) ? HEIGHTS.word : 0) + (cell === raised.current ? HEIGHTS.current : 0);
-      for (const pose of tile ? poses : [REST]) {
-        assert.equal(cellAt(puzzle, project(middle, height, pose, distance), pose, raised), tile ? cell : undefined);
-      }
-    });
-    assert.equal(cellAt(puzzle, { x: 0, y: 40 }, REST, raised), undefined);
-  }
-});
-
-test('the sides of the blocks cover every square once, and the board fits its part of the screen', () => {
-  for (const puzzle of puzzles) {
-    const covered = blockRuns(puzzle).flatMap(({ row, column, length }) => Array.from({ length }, (_, index) => row * puzzle.width + column + index));
-    assert.deepEqual(covered, puzzle.tiles.flatMap((tile, cell) => tile ? [cell] : []));
-    const box = bounds(puzzle);
-    const corner = project({ x: puzzle.width / 2, y: puzzle.height / 2 }, HEIGHTS.block, REST, cameraDistance(puzzle));
-    assert.ok(corner.x < box.width / 2 && corner.y < box.top + box.height);
-  }
 });
 
 test('every vibe shows as three emojis that no other vibe has', () => {

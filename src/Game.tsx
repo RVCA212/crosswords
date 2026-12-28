@@ -5,7 +5,6 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, useW
 import { haptics, useGamePaused, usePersistentState, useSafeAreaInsets } from '@wylnn/sdk';
 import { Board } from './Board';
 import { Celebration } from './Celebration';
-import { FlatBoard } from './FlatBoard';
 import {
   advance,
   buildSchedule,
@@ -26,7 +25,6 @@ import {
 import type { Letters, ScheduledDay, Selection } from './crossword';
 import { dailyPuzzleSpecs } from './puzzles';
 import type { WordOfTheDay } from './puzzles';
-import { bounds } from './scene';
 import { themes, vibes } from './theme';
 import type { ThemeColors, ThemeMode } from './theme';
 
@@ -34,8 +32,7 @@ const empty: Letters = {};
 const none: number[] = [];
 /** The chosen day only counts on the date it was chosen on, so the game opens on the newest puzzle each day. */
 type Save = { selected?: { date: string; on: string }; boards: Record<string, Letters> };
-type Look = '3d' | '2d';
-type Settings = { theme: ThemeMode; autoCheck: boolean; look?: Look; knowsDirection?: boolean; hideTimer?: boolean; hideHints?: boolean };
+type Settings = { theme: ThemeMode; autoCheck: boolean; knowsDirection?: boolean; hideTimer?: boolean; hideHints?: boolean };
 /**
  * Seconds spent on each day's puzzle, the squares that hints filled in, and the dates on which the player solved one.
  * A puzzle that was started before the game kept time has no seconds.
@@ -72,9 +69,7 @@ export function Game() {
 
   const themeMode: ThemeMode = vibes.find(({ id }) => id === settings.theme)?.id ?? 'light';
   const theme = themes[themeMode];
-  const look: Look = settings.look === '3d' ? '3d' : '2d';
-  const flat = look === '2d';
-  const styles = useMemo(() => createStyles(theme, flat), [theme, flat]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const schedule = useMemo(() => buildSchedule(dailyPuzzleSpecs, todayKey), [todayKey]);
   const newest = schedule.length - 1;
@@ -111,12 +106,7 @@ export function Game() {
   // What the usual two-line clue, the gaps and the padding take from the height, next to the puzzle header.
   const reserved = headerHeight + (compact ? 80 : 92) + (showHint ? 18 : 0);
   const heightBudget = bodyHeight ? bodyHeight - reserved : contentWidth;
-  const boardBox = bounds(puzzle);
-  const cellSize = flat
-    ? Math.floor(Math.min((contentWidth - 2) / puzzle.width, Math.max(24, (heightBudget - 2) / puzzle.height), 44))
-    // The near side of the tilted board may use the margins of the screen.
-    : Math.floor(Math.min((contentWidth + side * 2 - 4) / boardBox.width, Math.max(24, heightBudget / boardBox.height), 44) * 2) / 2;
-  const board = { puzzle, selection, letters, marks: activeMarks, revealed, size: cellSize, solved, colors: theme };
+  const cellSize = Math.floor(Math.min((contentWidth - 2) / puzzle.width, Math.max(24, (heightBudget - 2) / puzzle.height), 44));
 
   const toRevisit = (count: number) => `${count} ${count === 1 ? 'letter' : 'letters'} to revisit.`;
   const message: Message | null = solved ? null : feedback ?? (!gridFull ? null
@@ -279,11 +269,6 @@ export function Game() {
     haptics.selection();
   }
 
-  function setLook(next: Look) {
-    setSettings((previous) => ({ ...previous, look: next }));
-    haptics.selection();
-  }
-
   function toggleAutoCheck() {
     setSettings((previous) => {
       const nextAutoCheck = !previous.autoCheck;
@@ -327,7 +312,7 @@ export function Game() {
             accessibilityRole="button"
             accessibilityLabel="Settings"
             onPress={() => { setOverlay('settings'); haptics.selection(); }}
-            style={({ pressed }) => [styles.gearButton, pressed && styles.gearButtonPressed]}
+            style={({ pressed }) => [styles.gearButton, pressed && styles.pressed]}
           >
             <GearIcon color={theme.pine} innerColor={theme.smallButton} />
           </Pressable>
@@ -361,11 +346,9 @@ export function Game() {
               </View>
             </View>
 
-            <View style={[styles.boardArea, { marginHorizontal: -side }]}>
-              {/* Not before the settings are there, so a flat board does not start as a 3D one. */}
-              {settingsLoaded && (flat
-                ? <FlatBoard {...board} onPick={pickCell} />
-                : <Board {...board} scrolls={!solved && cellSize * boardBox.height > heightBudget} onPick={pickCell} />)}
+            <View style={styles.boardArea}>
+              <Board puzzle={puzzle} selection={selection} letters={letters} marks={activeMarks} revealed={revealed} size={cellSize}
+                solved={solved} colors={theme} onPick={pickCell} />
             </View>
 
             {solved && (
@@ -421,7 +404,6 @@ export function Game() {
           celebrationId={celebrationId}
           width={width}
           height={height}
-          flat={flat}
           colors={theme.confetti}
           onDone={() => setCelebrationId(0)}
         />
@@ -456,8 +438,6 @@ export function Game() {
               </>
             ) : overlay === 'settings' ? (
               <ScrollView style={styles.settings} showsVerticalScrollIndicator={false} alwaysBounceVertical={false} contentContainerStyle={styles.settingsBody}>
-                <Choice label="Look" name="look" value={look} onChoose={setLook} styles={styles}
-                  options={[{ id: '3d', label: '3D' }, { id: '2d', label: '2D' }]} />
                 <VibeChoice value={themeMode} onChoose={setThemeMode} emojiSize={width < 350 ? 13 : 18} styles={styles} />
 
                 <Toggle testID="auto-check-toggle" label="Auto-check letters" description="Automatically highlights wrong letters as you type."
@@ -483,32 +463,6 @@ export function Game() {
 }
 
 type Styles = ReturnType<typeof createStyles>;
-
-/** A setting with a few options next to each other. */
-function Choice<T extends string>({ label, name, value, options, onChoose, styles }: {
-  label: string; name: string; value: T; options: { id: T; label: string }[]; onChoose: (id: T) => void; styles: Styles;
-}) {
-  return (
-    <View style={styles.settingSection}>
-      <Text style={styles.settingLabel}>{label}</Text>
-      <View style={styles.directionTabs}>
-        {options.map((option) => (
-          <Pressable
-            key={option.id}
-            testID={`${name}-${option.id}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: value === option.id }}
-            accessibilityLabel={`${label}: ${option.label}`}
-            style={[styles.directionTab, value === option.id && styles.directionTabActive]}
-            onPress={() => onChoose(option.id)}
-          >
-            <Text style={[styles.directionLabel, value === option.id && styles.directionLabelActive]}>{option.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
 
 /** A setting that is on or off. */
 function Toggle({ testID, label, description, on, onPress, styles }: {
@@ -656,7 +610,7 @@ function IconButton({ label, testID, onPress, styles, active, children }: {
 }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress}
-      style={({ pressed }) => [styles.gearButton, active && styles.gearButtonActive, pressed && styles.gearButtonPressed]}>
+      style={({ pressed }) => [styles.gearButton, active && styles.gearButtonActive, pressed && styles.pressed]}>
       {children}
     </Pressable>
   );
@@ -814,9 +768,7 @@ function Key({ label, name, onPress, action, styles }: {
   );
 }
 
-function createStyles(colors: ThemeColors, flat: boolean) {
-  /** The side of a 3D button, below its top. */
-  const raised = (height: number, color: string) => flat ? {} : { borderBottomWidth: height, borderColor: color };
+function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.paper },
     main: { flex: 1, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
@@ -831,9 +783,8 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     brandKicker: { fontFamily: sans, color: colors.muted, fontWeight: '800', fontSize: 9, letterSpacing: 1.65 },
     streak: { color: colors.amber },
     brandTitle: { fontFamily: serif, fontSize: 27, lineHeight: 31, fontWeight: '700', color: colors.pine },
-    gearButton: { width: 38, height: flat ? 38 : 40, borderRadius: 11, backgroundColor: colors.smallButton, ...raised(4, colors.keyBorder), alignItems: 'center', justifyContent: 'center' },
-    gearButtonActive: { backgroundColor: colors.gold, borderColor: colors.currentLow },
-    gearButtonPressed: flat ? { opacity: 0.64 } : { height: 37, marginTop: 3, borderBottomWidth: 1 },
+    gearButton: { width: 38, height: 38, borderRadius: 11, backgroundColor: colors.smallButton, alignItems: 'center', justifyContent: 'center' },
+    gearButtonActive: { backgroundColor: colors.gold },
     dayWrap: { alignSelf: 'center', backgroundColor: colors.dayWrap, borderRadius: 14, overflow: 'hidden' },
     dayRow: { gap: DAY_GAP, padding: STRIP_PADDING },
     dayTab: { minHeight: 48, paddingVertical: 4, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 10 },
@@ -866,7 +817,7 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     iconGlyph: { fontFamily: sans, color: colors.pine, fontSize: 18, fontWeight: '800', includeFontPadding: false },
     boardArea: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
     tileCurrentText: { color: colors.tileCurrentText },
-    clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginBottom: 8, borderRadius: 13, borderColor: colors.line, borderWidth: 1, ...raised(4, colors.keyBorder), backgroundColor: colors.white },
+    clueCard: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginBottom: 8, borderRadius: 13, borderColor: colors.line, borderWidth: 1, backgroundColor: colors.white },
     clueCardCompact: { minHeight: 54, marginBottom: 6 },
     clueContent: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 2, marginVertical: 2, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 9 },
     clueContentPressed: { backgroundColor: colors.cluePressed, opacity: 0.85 },
@@ -874,7 +825,7 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     clueHint: { fontFamily: sans, color: colors.muted, fontSize: 11, lineHeight: 14 },
     arrow: { minWidth: 42, minHeight: 44, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
     arrowGlyph: { fontFamily: sans, color: colors.pine, fontSize: 30, lineHeight: 33, fontWeight: '400', includeFontPadding: false },
-    smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: colors.smallButton, ...raised(4, colors.keyBorder) },
+    smallButton: { minHeight: 42, borderRadius: 9, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10, backgroundColor: colors.smallButton },
     smallButtonLabel: { fontFamily: sans, color: colors.pine, fontSize: 12, fontWeight: '800' },
     feedbackError: { color: colors.red },
     keyboard: { backgroundColor: colors.keyboard, borderTopWidth: 1, borderColor: colors.line, gap: 5, paddingHorizontal: 6, paddingTop: 8, paddingBottom: 5 },
@@ -882,10 +833,10 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     keyRow: { flexDirection: 'row', gap: 4, height: 45 },
     keyRowCompact: { height: 39 },
     middleKeyRow: { marginHorizontal: '4.8%' },
-    key: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderRadius: 7, ...(flat ? { borderWidth: 1, borderColor: colors.line } : raised(5, colors.keyBorder)) },
-    keyAction: { flex: 1.45, backgroundColor: colors.keyAction, borderColor: flat ? colors.line : colors.keyActionBorder },
+    key: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderRadius: 7, borderWidth: 1, borderColor: colors.line },
+    keyAction: { flex: 1.45, backgroundColor: colors.keyAction },
     keySpace: { flex: 1.45 },
-    keyPressed: { backgroundColor: colors.gold, ...(flat ? { borderColor: colors.gold } : { marginTop: 4, borderBottomWidth: 1, borderColor: colors.currentLow }) },
+    keyPressed: { backgroundColor: colors.gold, borderColor: colors.gold },
     keyLabel: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
     keyActionLabel: { fontSize: 21 },
     pressed: { opacity: 0.64 },
@@ -896,7 +847,7 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     winTitle: { color: colors.winCardTitle, fontFamily: serif, fontSize: 22, fontWeight: '700' },
     winCopy: { fontFamily: sans, color: colors.winCardCopy, fontSize: 13, marginTop: 2 },
     winActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-    primaryButton: { backgroundColor: colors.primaryBtnBg, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 14, minHeight: 46, ...raised(4, colors.primaryBtnEdge) },
+    primaryButton: { backgroundColor: colors.primaryBtnBg, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 14, minHeight: 46 },
     primaryLabel: { fontFamily: sans, fontSize: 14, fontWeight: '800', color: colors.primaryBtnText },
     overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.overlay, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 55 },
     sheet: { backgroundColor: colors.paper, borderRadius: 19, padding: 17, width: '100%', maxWidth: 440, maxHeight: '84%' },
@@ -904,11 +855,6 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     sheetTitles: { flex: 1 },
     sheetTitle: { fontFamily: serif, fontSize: 28, fontWeight: '700', color: colors.pine },
     wordSheetTitle: { fontSize: 18, lineHeight: 22, marginTop: 2 },
-    directionTabs: { flexDirection: 'row', gap: 6, paddingBottom: 9 },
-    directionTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.keyboard, borderRadius: 8 },
-    directionTabActive: { backgroundColor: colors.activeTabBg },
-    directionLabel: { fontFamily: sans, fontSize: 13, fontWeight: '800', color: colors.pine },
-    directionLabelActive: { color: colors.activeTabText },
     wordCard: { flexGrow: 0, flexShrink: 1 },
     wordBody: { gap: 12 },
     wordName: { fontFamily: serif, fontSize: 34, lineHeight: 42, fontWeight: '700', color: colors.amber },
