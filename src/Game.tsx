@@ -15,7 +15,6 @@ import {
   isFilledRight,
   isSolved,
   nextUnsolved,
-  openEntry,
   openPuzzle,
   reveal,
   selectTile,
@@ -24,7 +23,7 @@ import {
   wordEntry,
   wrongCells,
 } from './crossword';
-import type { Entry, Letters, Puzzle, ScheduledDay, Selection } from './crossword';
+import type { Letters, ScheduledDay, Selection } from './crossword';
 import { dailyPuzzleSpecs } from './puzzles';
 import type { WordOfTheDay } from './puzzles';
 import { bounds } from './scene';
@@ -43,7 +42,7 @@ type Settings = { theme: ThemeMode; autoCheck: boolean; look?: Look; knowsDirect
  */
 type Stats = { times: Record<string, number>; revealed: Record<string, number[]>; solvedOn: string[] };
 type Message = { text: string; error?: boolean };
-type Overlay = 'word' | 'restart' | 'settings' | 'hint' | 'clues' | null;
+type Overlay = 'word' | 'restart' | 'settings' | 'hint' | null;
 
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
 const sans = Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' });
@@ -245,13 +244,6 @@ export function Game() {
     storeBoard(next.letters, advance(puzzle, { entry: selection.entry, cell: last }, next.letters), next.cells);
   }
 
-  function chooseClue(entry: Entry) {
-    if (paused || solved || !ready) return;
-    select(openEntry(entry, letters));
-    setOverlay(null);
-    haptics.selection();
-  }
-
   function open(next: Overlay) {
     setOverlay(next);
     haptics.selection();
@@ -415,7 +407,7 @@ export function Game() {
           )}
         </View>
 
-        {!solved && <Keyboard compact={compact} iconColor={theme.pine} onLetter={type} onErase={backspace} onClues={() => open('clues')} styles={styles} />}
+        {!solved && <Keyboard compact={compact} onLetter={type} onErase={backspace} styles={styles} />}
       </View>
 
       {celebrationId > 0 && (
@@ -439,15 +431,13 @@ export function Game() {
                   {overlay === 'settings' ? 'PREFERENCES' : overlay === 'word' ? `MERRIAM-WEBSTER · ${dateCaps}` : dateCaps}
                 </Text>
                 <Text accessibilityRole="header" style={[styles.sheetTitle, overlay === 'word' && styles.wordSheetTitle]}>
-                  {{ word: 'Word of the Day', settings: 'Settings', restart: 'Play again?', hint: 'Need a hint?', clues: 'All clues' }[overlay]}
+                  {{ word: 'Word of the Day', settings: 'Settings', restart: 'Play again?', hint: 'Need a hint?' }[overlay]}
                 </Text>
               </View>
               <SmallButton label="Close" onPress={() => setOverlay(null)} styles={styles} />
             </View>
             {overlay === 'word' ? (
               <WordCard word={puzzle.word} styles={styles} />
-            ) : overlay === 'clues' ? (
-              <ClueList puzzle={puzzle} letters={letters} current={selection.entry} onChoose={chooseClue} styles={styles} />
             ) : overlay === 'hint' ? (
               <>
                 <Text style={styles.restartCopy}>{selection.entry.clue}</Text>
@@ -527,43 +517,6 @@ function Toggle({ testID, label, description, on, onPress, styles }: {
         <View style={[styles.toggleThumb, on && styles.toggleThumbOn]} />
       </View>
     </Pressable>
-  );
-}
-
-/** Every clue, with the letters that its word has so far. The list opens at the current one. */
-function ClueList({ puzzle, letters, current, onChoose, styles }: {
-  puzzle: Puzzle; letters: Letters; current: Entry; onChoose: (entry: Entry) => void; styles: Styles;
-}) {
-  const scroll = useRef<ScrollViewInstance>(null);
-  const scrolled = useRef(false);
-  return (
-    <ScrollView ref={scroll} style={styles.settings}>
-      {(['Across', 'Down'] as const).flatMap((direction) => [
-        <Text key={direction} accessibilityRole="header" style={[styles.brandKicker, styles.clueHeading]}>{direction.toUpperCase()}</Text>,
-        ...puzzle.groups[direction].map((entry) => {
-          const chosen = entry.id === current.id;
-          const full = entry.cells.every((cell) => letters[cell]);
-          return (
-            <Pressable key={entry.id} testID={`clue-${entry.id}`} accessibilityRole="button"
-              accessibilityState={{ selected: chosen }}
-              accessibilityLabel={`${entry.number} ${direction}: ${entry.clue}, ${entry.cells.length} letters${full ? ', filled in' : ''}`}
-              onPress={() => onChoose(entry)}
-              onLayout={chosen ? (event) => {
-                if (scrolled.current) return;
-                scrolled.current = true;
-                scroll.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 60), animated: false });
-              } : undefined}
-              style={({ pressed }) => [styles.clueRow, chosen && styles.clueRowChosen, pressed && styles.pressed]}>
-              <Text style={[styles.clueNumber, full && !chosen && styles.clueDone]}>{entry.number}</Text>
-              <View style={styles.clueRowText}>
-                <Text style={[styles.clueRowClue, full && !chosen && styles.clueDone]}>{entry.clue}</Text>
-                <Text style={[styles.cluePattern, full && !chosen && styles.clueDone]}>{entry.cells.map((cell) => letters[cell] ?? '_').join(' ')}</Text>
-              </View>
-            </Pressable>
-          );
-        }),
-      ])}
-    </ScrollView>
   );
 }
 
@@ -686,19 +639,6 @@ function BulbIcon({ color }: { color: string }) {
       <View style={{ width: 13, height: 13, borderRadius: 6.5, borderWidth: 2.2, borderColor: color }} />
       <View style={{ width: 7, height: 2, marginTop: 0.5, backgroundColor: color }} />
       <View style={{ width: 7, height: 2, marginTop: 1, borderRadius: 1, backgroundColor: color }} />
-    </View>
-  );
-}
-
-function ListIcon({ color }: { color: string }) {
-  return (
-    <View style={{ width: 17, gap: 3 }} accessible={false}>
-      {[0, 1, 2].map((line) => (
-        <View key={line} style={{ flexDirection: 'row', gap: 2.5 }}>
-          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: color }} />
-          <View style={{ flex: 1, height: 2.5, borderRadius: 1.25, backgroundColor: color }} />
-        </View>
-      ))}
     </View>
   );
 }
@@ -836,15 +776,15 @@ function SmallButton({ label, onPress, styles }: { label: string; onPress: () =>
   );
 }
 
-function Keyboard({ compact, iconColor, onLetter, onErase, onClues, styles }: {
-  compact: boolean; iconColor: string; onLetter: (letter: string) => void; onErase: () => void; onClues: () => void; styles: Styles;
+function Keyboard({ compact, onLetter, onErase, styles }: {
+  compact: boolean; onLetter: (letter: string) => void; onErase: () => void; styles: Styles;
 }) {
   const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   return (
     <View style={[styles.keyboard, compact && styles.keyboardCompact]}>
       {rows.map((row, index) => (
         <View key={row} style={[styles.keyRow, compact && styles.keyRowCompact, index === 1 && styles.middleKeyRow]}>
-          {index === 2 && <Key label="☰" name="All clues" action icon={<ListIcon color={iconColor} />} onPress={onClues} styles={styles} />}
+          {index === 2 && <View style={styles.keySpace} />}
           {Array.from(row, (letter) => <Key key={letter} label={letter} onPress={() => onLetter(letter)} styles={styles} />)}
           {index === 2 && <Key label="⌫" name="Delete letter" action onPress={onErase} styles={styles} />}
         </View>
@@ -853,13 +793,13 @@ function Keyboard({ compact, iconColor, onLetter, onErase, onClues, styles }: {
   );
 }
 
-function Key({ label, name, onPress, action, icon, styles }: {
-  label: string; name?: string; onPress: () => void; action?: boolean; icon?: ReactNode; styles: Styles;
+function Key({ label, name, onPress, action, styles }: {
+  label: string; name?: string; onPress: () => void; action?: boolean; styles: Styles;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} testID={action ? undefined : `key-${label}`} onPress={onPress}
       style={({ pressed }) => [styles.key, action && styles.keyAction, pressed && styles.keyPressed]}>
-      {({ pressed }) => icon ?? (
+      {({ pressed }) => (
         <Text allowFontScaling={false} style={[styles.keyLabel, action && styles.keyActionLabel, pressed && styles.tileCurrentText]}>{label}</Text>
       )}
     </Pressable>
@@ -936,6 +876,7 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     middleKeyRow: { marginHorizontal: '4.8%' },
     key: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderRadius: 7, ...(flat ? { borderWidth: 1, borderColor: colors.line } : raised(5, colors.keyBorder)) },
     keyAction: { flex: 1.45, backgroundColor: colors.keyAction, borderColor: flat ? colors.line : colors.keyActionBorder },
+    keySpace: { flex: 1.45 },
     keyPressed: { backgroundColor: colors.gold, ...(flat ? { borderColor: colors.gold } : { marginTop: 4, borderBottomWidth: 1, borderColor: colors.currentLow }) },
     keyLabel: { fontFamily: sans, width: '100%', textAlign: 'center', color: colors.pine, fontSize: 16, fontWeight: '700', includeFontPadding: false },
     keyActionLabel: { fontSize: 21 },
@@ -971,14 +912,6 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     restartCopy: { fontFamily: sans, color: colors.muted, fontSize: 15, lineHeight: 21 },
     restartButton: { marginTop: 16, alignSelf: 'stretch' },
     secondButton: { marginTop: 10, minHeight: 46 },
-    clueHeading: { marginTop: 6, marginBottom: 4 },
-    clueRow: { flexDirection: 'row', gap: 8, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 9 },
-    clueRowChosen: { backgroundColor: colors.sage },
-    clueRowText: { flex: 1 },
-    clueNumber: { fontFamily: sans, width: 22, fontSize: 13, lineHeight: 19, fontWeight: '800', color: colors.pine },
-    clueRowClue: { fontFamily: sans, fontSize: 14, lineHeight: 19, fontWeight: '600', color: colors.pine },
-    cluePattern: { fontFamily: sans, fontSize: 12, lineHeight: 17, letterSpacing: 1, fontWeight: '800', color: colors.pine },
-    clueDone: { color: colors.muted, fontWeight: '400' },
     settings: { flexGrow: 0, flexShrink: 1 },
     settingsBody: { gap: 14, paddingTop: 2 },
     settingSection: { gap: 8 },
