@@ -6,13 +6,18 @@ import {
   buildSchedule,
   erase,
   formatLocalDateKey,
+  formatTime,
+  isFilledRight,
   isSolved,
   nextUnsolved,
   openEntry,
   openPuzzle,
+  reveal,
   selectTile,
   step,
+  streak,
   toggleDirection,
+  wordEntry,
   wrongCells,
 } from './src/crossword.ts';
 import { dailyPuzzleSpecs } from './src/puzzles.ts';
@@ -219,6 +224,53 @@ test('the next puzzle on offer goes back in time first, then from the newest day
   assert.equal(nextUnsolved([true, true, false, false], 1), 3);
   assert.equal(nextUnsolved([true, true, true], 1), undefined);
   assert.equal(nextUnsolved([true, false], 1), undefined);
+});
+
+test('a letter hint fills the current square, or the next one of the word that is not right', () => {
+  const puzzle = puzzles[0];
+  const [entry] = puzzle.entries;
+  const [first, second, third] = entry.cells;
+  const one = reveal(puzzle, { entry, cell: second }, {}, false);
+  assert.deepEqual(one.cells, [second]);
+  assert.equal(one.letters[second], puzzle.tiles[second].answer);
+  assert.deepEqual(reveal(puzzle, { entry, cell: second }, one.letters, false).cells, [third]);
+  const wrong = { ...fill(puzzle, entry.cells), [first]: '?' };
+  assert.deepEqual(reveal(puzzle, { entry, cell: second }, wrong, false).cells, [first]);
+});
+
+test('a word hint fills only the squares that are not right yet, and nothing when the word is right', () => {
+  const puzzle = puzzles[0];
+  const [entry] = puzzle.entries;
+  const letters = fill(puzzle, [entry.cells[0]]);
+  const whole = reveal(puzzle, openEntry(entry, letters), letters, true);
+  assert.deepEqual(whole.cells, entry.cells.slice(1));
+  assert.ok(isFilledRight(puzzle, entry, whole.letters));
+  assert.deepEqual(reveal(puzzle, openEntry(entry, whole.letters), whole.letters, true).cells, []);
+});
+
+test('every puzzle can tell when its Word of the Day is filled in', () => {
+  for (const puzzle of puzzles) {
+    const entry = wordEntry(puzzle);
+    assert.ok(entry, puzzle.date);
+    assert.equal(isFilledRight(puzzle, entry, {}), false);
+    assert.ok(isFilledRight(puzzle, entry, fill(puzzle, entry.cells)));
+  }
+});
+
+test('a streak counts the days in a row with a solved puzzle, and today can still join it', () => {
+  assert.equal(streak([], '2027-01-01'), 0);
+  assert.equal(streak(['2027-01-01'], '2027-01-01'), 1);
+  assert.equal(streak(['2026-12-30', '2026-12-31'], '2027-01-01'), 2);
+  assert.equal(streak(['2027-01-01', '2026-12-31', '2026-12-30'], '2027-01-01'), 3);
+  assert.equal(streak(['2026-12-28', '2026-12-30', '2026-12-31'], '2026-12-31'), 2);
+  assert.equal(streak(['2026-12-30'], '2027-01-01'), 0);
+});
+
+test('times show as minutes and seconds, with hours when there are any', () => {
+  assert.equal(formatTime(0), '0:00');
+  assert.equal(formatTime(75), '1:15');
+  assert.equal(formatTime(3600), '1:00:00');
+  assert.equal(formatTime(3725), '1:02:05');
 });
 
 const poses = [REST, { pitch: REST.pitch + REACH.pitch, yaw: REACH.yaw }, { pitch: REST.pitch - REACH.pitch, yaw: -REACH.yaw }];

@@ -68,8 +68,8 @@ let lessMotion = false;
 AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { lessMotion = enabled; }, () => {});
 
 /** Drags turn the board, or scroll the page when `scrolls` says that the board does not fit on it. */
-export function Board({ puzzle, selection, letters, marks, size, solved, scrolls, colors, onPick }: {
-  puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; size: number; solved: boolean; scrolls: boolean; colors: ThemeColors; onPick: (cell: number) => void;
+export function Board({ puzzle, selection, letters, marks, revealed, size, solved, scrolls, colors, onPick }: {
+  puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; revealed: number[]; size: number; solved: boolean; scrolls: boolean; colors: ThemeColors; onPick: (cell: number) => void;
 }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [camera] = useState(() => createCamera(lessMotion ? REST : ARRIVAL));
@@ -157,6 +157,7 @@ export function Board({ puzzle, selection, letters, marks, size, solved, scrolls
     const tile = puzzle.tiles[cell]!;
     return {
       cell, size, styles, solved, number: tile.number, letter: letters[cell], marked: marks.includes(cell),
+      hinted: revealed.includes(cell) && letters[cell] === tile.answer,
       row: Math.floor(cell / puzzle.width), column: cell % puzzle.width,
     };
   };
@@ -272,9 +273,9 @@ function Riser({ camera, scale, rise, start = 0, up, low, high, shadow, slab, on
 }
 
 /** The top of a block. Memoized, so a key press only redraws the squares it changes. */
-const Face = memo(function Face({ cell, row, column, number, letter, size, tone, selected, marked, solved, styles, onPick }: {
+const Face = memo(function Face({ cell, row, column, number, letter, size, tone, selected, marked, hinted, solved, styles, onPick }: {
   cell: number; row: number; column: number; number: number | undefined; letter: string | undefined; size: number;
-  tone?: 'word' | 'current' | undefined; selected?: boolean; marked: boolean; solved: boolean; styles: Styles; onPick?: (cell: number) => void;
+  tone?: 'word' | 'current' | undefined; selected?: boolean; marked: boolean; hinted: boolean; solved: boolean; styles: Styles; onPick?: (cell: number) => void;
 }) {
   const [flip] = useState(() => new Animated.Value(0));
   const before = useRef({ letter, solved });
@@ -299,7 +300,7 @@ const Face = memo(function Face({ cell, row, column, number, letter, size, tone,
       {...(onPick && {
         testID: `cell-${cell}`,
         accessible: true,
-        ...squareAccessibility({ row, column, number, letter, marked, solved, selected: selected ?? false }),
+        ...squareAccessibility({ row, column, number, letter, marked, hinted, solved, selected: selected ?? false }),
         onAccessibilityTap: () => onPick(cell),
       })}
       style={[
@@ -319,22 +320,28 @@ const Face = memo(function Face({ cell, row, column, number, letter, size, tone,
         </Text>
       ) : null}
       {marked && <View style={styles.errorMark} />}
+      {hinted && <View style={styles.hintMark} />}
     </Animated.View>
   );
 });
 
 /** What a screen reader says about a square, on the 3D board and on the flat one. */
-export function squareAccessibility({ row, column, number, letter, marked, solved, selected }: {
-  row: number; column: number; number: number | undefined; letter: string | undefined; marked: boolean; solved: boolean; selected: boolean;
+export function squareAccessibility({ row, column, number, letter, marked, hinted, solved, selected }: {
+  row: number; column: number; number: number | undefined; letter: string | undefined; marked: boolean; hinted: boolean; solved: boolean; selected: boolean;
 }) {
   return {
     accessibilityRole: 'button' as const,
     accessibilityState: { selected, disabled: solved },
-    accessibilityLabel: `${number ? `Number ${number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letter || 'empty'}${marked ? ', incorrect' : ''}`,
+    accessibilityLabel: `${number ? `Number ${number}, ` : ''}row ${row + 1}, column ${column + 1}, ${letter || 'empty'}${marked ? ', incorrect' : ''}${hinted ? ', revealed' : ''}`,
   };
 }
 
 type Styles = ReturnType<typeof createStyles>;
+
+/** The little corner on a square that a hint filled in, on both boards. */
+export function hintMark(colors: ThemeColors) {
+  return { position: 'absolute', top: 0, right: 0, width: 0, height: 0, borderTopWidth: 8, borderLeftWidth: 8, borderTopColor: colors.amber, borderLeftColor: 'transparent' } as const;
+}
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
@@ -352,6 +359,7 @@ function createStyles(colors: ThemeColors) {
     currentText: { color: colors.tileCurrentText },
     wrongText: { color: colors.red },
     wrongCurrentText: { color: colors.tileWrongCurrentText },
+    hintMark: hintMark(colors),
     errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
   });
 }

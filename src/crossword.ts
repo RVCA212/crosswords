@@ -156,3 +156,46 @@ export function erase(selection: Selection, letters: Letters) {
   delete next[target];
   return { letters: next, selection: { entry, cell: target } };
 }
+
+/**
+ * A hint: puts the right letter in the current square, or in the whole word. When the current square is right
+ * already, a letter hint takes the next square of the word that is not. `cells` are the squares it filled in.
+ */
+export function reveal(puzzle: Puzzle, { entry, cell }: Selection, letters: Letters, wholeWord: boolean) {
+  const at = entry.cells.indexOf(cell);
+  const unsolved = [...entry.cells.slice(at), ...entry.cells.slice(0, at)].filter((index) => letters[index] !== puzzle.tiles[index]!.answer);
+  const cells = wholeWord ? unsolved : unsolved.slice(0, 1);
+  const next = { ...letters };
+  for (const index of cells) next[index] = puzzle.tiles[index]!.answer;
+  return { letters: next, cells };
+}
+
+/** The entry that answers with the Word of the Day. */
+export function wordEntry(puzzle: DailyPuzzle): Entry | undefined {
+  const word = puzzle.word.word.normalize('NFD').replace(/[^a-z]/gi, '').toUpperCase();
+  return puzzle.entries.find((entry) => entry.cells.map((cell) => puzzle.tiles[cell]!.answer).join('') === word);
+}
+
+export function isFilledRight(puzzle: Puzzle, entry: Entry, letters: Letters) {
+  return entry.cells.every((cell) => letters[cell] === puzzle.tiles[cell]!.answer);
+}
+
+/**
+ * How many days in a row, up to today, have a solved puzzle. Today does not end a streak before it is over.
+ * Any puzzle counts, so a day that gets its puzzle late does not end a streak either. `solvedOn` has date keys.
+ */
+export function streak(solvedOn: readonly string[], todayKey: string) {
+  const [year, month, day] = todayKey.split('-').map(Number) as [number, number, number];
+  const daysAgo = (count: number) => formatLocalDateKey(new Date(year, month - 1, day - count, 12));
+  const first = solvedOn.includes(todayKey) ? 0 : 1;
+  let count = 0;
+  while (solvedOn.includes(daysAgo(first + count))) count++;
+  return count;
+}
+
+export function formatTime(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const rest = String(seconds % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}

@@ -1,14 +1,14 @@
 import { memo, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { squareAccessibility } from './Board';
+import { hintMark, squareAccessibility } from './Board';
 import type { Letters, Puzzle, Selection } from './crossword';
 import type { ThemeColors } from './theme';
 
 const sans = Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' });
 
 /** The board as a flat grid, for players who choose 2D. */
-export function FlatBoard({ puzzle, selection, letters, marks, size, solved, colors, onPick }: {
-  puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; size: number; solved: boolean; colors: ThemeColors; onPick: (cell: number) => void;
+export function FlatBoard({ puzzle, selection, letters, marks, revealed, size, solved, colors, onPick }: {
+  puzzle: Puzzle; selection: Selection; letters: Letters; marks: number[]; revealed: number[]; size: number; solved: boolean; colors: ThemeColors; onPick: (cell: number) => void;
 }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -20,7 +20,7 @@ export function FlatBoard({ puzzle, selection, letters, marks, size, solved, col
             return tile ? (
               <Tile key={cell} cell={cell} row={row} column={column} number={tile.number} letter={letters[cell]} size={size}
                 current={!solved && cell === selection.cell} inEntry={!solved && selection.entry.cells.includes(cell)}
-                marked={marks.includes(cell)} solved={solved} styles={styles} onPick={onPick} />
+                marked={marks.includes(cell)} hinted={revealed.includes(cell) && letters[cell] === tile.answer} solved={solved} styles={styles} onPick={onPick} />
             ) : <View key={cell} style={{ width: size, height: size }} />;
           })}
         </View>
@@ -30,13 +30,13 @@ export function FlatBoard({ puzzle, selection, letters, marks, size, solved, col
 }
 
 /** Memoized, so a key press only redraws the squares it changes. */
-const Tile = memo(function Tile({ cell, row, column, number, letter, size, current, inEntry, marked, solved, styles, onPick }: {
+const Tile = memo(function Tile({ cell, row, column, number, letter, size, current, inEntry, marked, hinted, solved, styles, onPick }: {
   cell: number; row: number; column: number; number: number | undefined; letter: string | undefined; size: number;
-  current: boolean; inEntry: boolean; marked: boolean; solved: boolean; styles: Styles; onPick: (cell: number) => void;
+  current: boolean; inEntry: boolean; marked: boolean; hinted: boolean; solved: boolean; styles: Styles; onPick: (cell: number) => void;
 }) {
   return (
     <Pressable testID={`cell-${cell}`} disabled={solved} onPress={() => onPick(cell)}
-      {...squareAccessibility({ row, column, number, letter, marked, solved, selected: current })}
+      {...squareAccessibility({ row, column, number, letter, marked, hinted, solved, selected: current })}
       style={[styles.tile, { width: size, height: size }, inEntry && styles.tileInEntry, solved && styles.tileSolved, current && styles.tileCurrent, marked && styles.tileWrong, marked && current && styles.tileWrongCurrent]}>
       {number !== undefined && (
         <Text allowFontScaling={false} style={[styles.number, { fontSize: Math.max(7, Math.min(11, Math.round(size * 0.27))) }, current && !marked && styles.currentText]}>
@@ -49,6 +49,7 @@ const Tile = memo(function Tile({ cell, row, column, number, letter, size, curre
         </Text>
       ) : null}
       {marked && <View style={styles.errorMark} />}
+      {hinted && <View style={styles.hintMark} />}
     </Pressable>
   );
 });
@@ -70,6 +71,7 @@ function createStyles(colors: ThemeColors) {
     currentText: { color: colors.tileCurrentText },
     wrongText: { color: colors.red },
     wrongCurrentText: { color: colors.tileWrongCurrentText },
+    hintMark: hintMark(colors),
     errorMark: { width: 5, height: 5, borderRadius: 3, position: 'absolute', right: 3, bottom: 3, backgroundColor: colors.red },
   });
 }
