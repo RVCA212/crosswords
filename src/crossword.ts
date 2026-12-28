@@ -7,6 +7,7 @@ export type Selection = { entry: Entry; cell: number };
 type Tile = { answer: string; number?: number; Across?: Entry; Down?: Entry };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 export function buildPuzzle<T extends PuzzleSpec>(spec: T) {
   const height = spec.rows.length;
@@ -46,6 +47,8 @@ export type Letters = Record<number, string>;
 export type ScheduledDay = {
   dateKey: string;
   dayNumber: number;
+  dayShort: string;
+  dayFull: string;
   dateLabel: string;
   isToday: boolean;
   puzzle: DailyPuzzle;
@@ -58,28 +61,30 @@ export function formatLocalDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function buildWeeklySchedule(
-  specs: readonly DailyPuzzleSpec[],
-  referenceDate: Date = new Date(),
-): ScheduledDay[] {
-  const byDayOfWeek = new Map<number, DailyPuzzleSpec>(specs.map((spec) => [spec.dayOfWeek, spec]));
-  const year = referenceDate.getFullYear();
-  const month = referenceDate.getMonth();
-  const startDay = referenceDate.getDate();
-
-  return Array.from({ length: 7 }, (_, offset) => {
-    const date = new Date(year, month, startDay + offset, 12, 0, 0, 0);
-    const spec = byDayOfWeek.get(date.getDay());
-    if (!spec) throw new Error(`Missing daily puzzle for dayOfWeek ${date.getDay()}`);
-    const dayNumber = date.getDate();
+/** Every puzzle up to and including today, oldest first. Puzzles dated later stay hidden until their day comes. */
+export function buildSchedule(specs: readonly DailyPuzzleSpec[], todayKey: string): ScheduledDay[] {
+  const sorted = [...specs].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const released = sorted.filter((spec) => spec.date <= todayKey);
+  // A device whose clock is behind the first puzzle still gets something to play.
+  return (released.length ? released : sorted.slice(0, 1)).map((spec) => {
+    const [year, month, dayNumber] = spec.date.split('-').map(Number) as [number, number, number];
+    const dayFull = WEEKDAYS[new Date(year, month - 1, dayNumber, 12).getDay()]!;
     return {
-      dateKey: formatLocalDateKey(date),
+      dateKey: spec.date,
       dayNumber,
-      dateLabel: `${MONTHS[date.getMonth()]!} ${dayNumber}`,
-      isToday: offset === 0,
+      dayShort: dayFull.slice(0, 3),
+      dayFull,
+      dateLabel: `${MONTHS[month - 1]!} ${dayNumber}`,
+      isToday: spec.date === todayKey,
       puzzle: buildPuzzle(spec),
     };
   });
+}
+
+/** The unsolved day to offer after this one: back through the past first, then from the newest day down. */
+export function nextUnsolved(complete: readonly boolean[], current: number): number | undefined {
+  const order = complete.map((_, offset) => (current - 1 - offset + complete.length) % complete.length);
+  return order.find((index) => index !== current && !complete[index]);
 }
 
 export function isSolved(puzzle: Puzzle, letters: Letters) {
@@ -92,6 +97,11 @@ export function wrongCells(puzzle: Puzzle, letters: Letters) {
 
 export function openEntry(entry: Entry, letters: Letters): Selection {
   return { entry, cell: entry.cells.find((cell) => !letters[cell]) ?? entry.cells[0]! };
+}
+
+/** Where a puzzle opens: the first word that still has an empty square. */
+export function openPuzzle(puzzle: Puzzle, letters: Letters): Selection {
+  return openEntry(puzzle.entries.find((entry) => entry.cells.some((cell) => !letters[cell])) ?? puzzle.entries[0]!, letters);
 }
 
 export function toggleDirection(puzzle: Puzzle, selection: Selection): Selection {

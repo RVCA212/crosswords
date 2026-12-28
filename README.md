@@ -1,6 +1,17 @@
 # Crosswords
 
-A 7-day Expert mini crossword challenge for Wylnn, with a fresh 7×7 puzzle for each day of the rolling week starting from Today. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. The clue list jumps to any entry, and Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
+A daily Expert crossword for Wylnn on an 11×11 grid. Every puzzle has Merriam-Webster's Word of the Day for its date as one of its answers, and the star button shows that word and what it means. The game opens on the newest puzzle, and the row of days scrolls back through all the earlier ones. Tap any square to select an entry, tap the active clue or current gold square to switch between Across and Down, and use the built-in keyboard to fill the grid. Check marks any wrong letters without revealing the answer. Progress is saved separately for each calendar day.
+
+## Add a day
+
+Games cannot go online, so each day's word and puzzle are part of the game, in `src/puzzles.ts`. Merriam-Webster publishes the word at midnight Eastern time, in [its feed](https://www.merriam-webster.com/wotd/feed/rss2). Add an entry with that `date`, publish a new version, and the day shows up in the game once the player's own calendar reaches it. Until then, the game opens on the newest puzzle it has. `npm test` checks that:
+
+- there is a puzzle for every day, without gaps, on an 11×11 symmetrical grid that no other day has;
+- the Word of the Day is one of the answers;
+- every square is part of an Across and a Down word, and every word has a clue that fits two lines;
+- answers do not come back on other days, except for three-letter words, which may come back once.
+
+Write the meaning, example and origin in your own words: Merriam-Webster's texts are copyrighted.
 
 ## Develop
 
@@ -14,7 +25,7 @@ Wylnn > Settings > Developer mode > Open a game from my computer and enter the a
 Connect and Play. The game reloads whenever you save a file, and what it logs with `console.log`
 shows up in your terminal. Your phone and your computer need to be on the same network.
 
-`npm run typecheck` checks the code with TypeScript.
+`npm run typecheck` checks the code with TypeScript, and `npm test` checks the puzzles and the game's rules.
 
 ## Publish
 
@@ -31,6 +42,8 @@ Every release needs a higher `version` in `wylnn.json`.
 - `wylnn.json`: the game's id, name, version, icon and catalog listing.
 - `src/index.tsx`: registers the game with Wylnn.
 - `src/Game.tsx`: the game itself.
+- `src/crossword.ts`: the rules: building grids, moving around them and the schedule of days.
+- `src/puzzles.ts`: the puzzles, with their clues and Words of the Day.
 - `assets/celebration.mp3`: the cheer for a solved puzzle, mixed from CC0 recordings on Freesound by Sadiquecat (810904),
   JonathanHoleton (719476) and Kinoton (511788), with synthesized chimes.
 - `assets/icon.png`: the catalog icon, a square PNG of at least 256x256 pixels. Replace it with your own.

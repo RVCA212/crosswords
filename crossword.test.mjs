@@ -3,11 +3,13 @@ import { test } from 'node:test';
 import {
   advance,
   buildPuzzle,
-  buildWeeklySchedule,
+  buildSchedule,
   erase,
   formatLocalDateKey,
   isSolved,
+  nextUnsolved,
   openEntry,
+  openPuzzle,
   selectTile,
   step,
   toggleDirection,
@@ -17,29 +19,36 @@ import { dailyPuzzleSpecs } from './src/puzzles.ts';
 
 const puzzles = dailyPuzzleSpecs.map(buildPuzzle);
 
-test('the weekly collection has 7 unique Expert 7x7 puzzles covering all 7 days of the week', () => {
-  assert.equal(puzzles.length, 7);
-  const days = new Set(puzzles.map((puzzle) => puzzle.dayOfWeek));
-  assert.deepEqual([...days].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6]);
-
-  const ids = new Set(puzzles.map((puzzle) => puzzle.id));
-  assert.equal(ids.size, 7);
-
+test('there is a bigger puzzle for every day, without gaps, going back at least 30 days', () => {
+  assert.ok(puzzles.length >= 31);
+  const dates = puzzles.map((puzzle) => puzzle.date).sort();
+  dates.forEach((date, index) => {
+    const [year, month, day] = dates[0].split('-').map(Number);
+    assert.equal(date, formatLocalDateKey(new Date(year, month - 1, day + index, 12)));
+  });
+  for (const puzzle of puzzles) assert.deepEqual([puzzle.width, puzzle.height], [11, 11]);
+  assert.equal(new Set(puzzles.map((puzzle) => puzzle.title)).size, puzzles.length);
   const layouts = new Set(puzzles.map((puzzle) => puzzle.rows.map((row) => row.replace(/[A-Z]/g, '.')).join('/')));
-  assert.equal(layouts.size, 7, 'each day should have a distinct grid layout');
+  assert.equal(layouts.size, puzzles.length, 'each day should have a distinct grid layout');
+});
 
+const answerOf = (puzzle, entry) => entry.cells.map((cell) => puzzle.tiles[cell].answer).join('');
+const lettersOf = (word) => word.normalize('NFD').replace(/[^a-z]/gi, '').toUpperCase();
+
+test('every puzzle has its Word of the Day as an answer, and explains it', () => {
   for (const puzzle of puzzles) {
-    assert.equal(puzzle.width, 7);
-    assert.equal(puzzle.height, 7);
-    assert.equal(puzzle.difficulty, 'Expert');
+    const answers = puzzle.entries.map((entry) => answerOf(puzzle, entry));
+    assert.ok(answers.includes(lettersOf(puzzle.word.word)), `${puzzle.date} is missing ${puzzle.word.word}`);
+    for (const [field, text] of Object.entries(puzzle.word)) assert.ok(text.trim(), `${puzzle.date} has no ${field}`);
   }
 });
 
-const seenAnswers = new Set();
+const seenAnswers = new Map();
 for (const puzzle of puzzles) {
-  test(`${puzzle.dayFull} (${puzzle.title}): connected, fully checked 7x7 grid with exact numbering and unique entries`, () => {
-    assert.equal(puzzle.rows.length, 7);
-    assert.ok(puzzle.rows.every((row) => row.length === 7 && /^[A-Z#]+$/.test(row)));
+  test(`${puzzle.date} (${puzzle.title}): connected, symmetrical, fully checked grid with exact numbering and fresh entries`, () => {
+    assert.ok(puzzle.rows.every((row) => row.length === puzzle.width && /^[A-Z#]+$/.test(row)));
+    const blocks = puzzle.tiles.map((tile) => !tile);
+    assert.deepEqual(blocks, blocks.toReversed());
     const first = puzzle.tiles.findIndex(Boolean);
     const visited = new Set([first]);
     const queue = [first];
@@ -56,22 +65,25 @@ for (const puzzle of puzzles) {
     }
     assert.equal(visited.size, puzzle.total);
 
-    let longEntries = 0;
+    const inPuzzle = new Set();
     for (const [direction, clues] of [['Across', puzzle.across], ['Down', puzzle.down]]) {
       assert.deepEqual(puzzle.groups[direction].map((entry) => String(entry.number)), Object.keys(clues));
       for (const entry of puzzle.groups[direction]) {
         assert.ok(entry.cells.length >= 3, `${entry.id} shorter than 3`);
-        if (entry.cells.length >= 6) longEntries++;
-        assert.ok(entry.clue.trim());
-        const answer = entry.cells.map((i) => puzzle.tiles[i].answer).join('');
-        assert.ok(!seenAnswers.has(answer), `repeated answer ${answer}`);
-        seenAnswers.add(answer);
+        const answer = answerOf(puzzle, entry);
+        assert.ok(entry.clue.trim() && entry.clue.length <= 72, `${answer} needs a clue that fits two lines`);
+        assert.ok(!entry.clue.toUpperCase().split(/[^A-Z]+/).includes(answer), `${answer} is given away by its clue`);
+        assert.ok(!inPuzzle.has(answer), `repeated answer ${answer}`);
+        inPuzzle.add(answer);
+        // Only the shortest words may come back on another day, and only once.
+        const uses = (seenAnswers.get(answer) ?? 0) + 1;
+        assert.ok(uses <= (answer.length === 3 ? 2 : 1), `${answer} is used on too many days`);
+        seenAnswers.set(answer, uses);
       }
     }
-    assert.ok(longEntries >= 4, `${puzzle.title} should include rich 6/7-letter marquee entries`);
   });
 
-  test(`${puzzle.dayFull} (${puzzle.title}): entry navigation fills the puzzle and validates letters`, () => {
+  test(`${puzzle.date} (${puzzle.title}): entry navigation fills the puzzle and validates letters`, () => {
     const letters = {};
     let selection = openEntry(puzzle.entries[0], letters);
     assert.equal(selectTile(puzzle, selection, selection.cell).entry.direction, 'Down');
@@ -100,6 +112,14 @@ test('backspace steps to the preceding letter from an empty square', () => {
 
 const fill = (puzzle, cells) => Object.fromEntries(cells.map((cell) => [cell, puzzle.tiles[cell].answer]));
 const allCells = (puzzle) => puzzle.tiles.flatMap((tile, cell) => tile ? [cell] : []);
+
+test('a half-finished puzzle opens on the first empty square of its first unfinished word', () => {
+  const puzzle = puzzles[0];
+  const [first, second] = puzzle.entries;
+  assert.deepEqual(openPuzzle(puzzle, {}), { entry: first, cell: first.cells[0] });
+  assert.deepEqual(openPuzzle(puzzle, fill(puzzle, [...first.cells, second.cells[0]])), { entry: second, cell: second.cells[1] });
+  assert.equal(openPuzzle(puzzle, fill(puzzle, allCells(puzzle))).entry, first);
+});
 
 test('next and back skip finished words and land on the first empty square', () => {
   const puzzle = puzzles[0];
@@ -172,43 +192,29 @@ test('toggleDirection switches between Across and Down on the same square', () =
   assert.equal(unchanged.cell, start.cell);
 });
 
-test('buildWeeklySchedule produces 7 rolling days across a year rollover', () => {
-  const start = new Date(2026, 11, 28, 9, 30, 0); // Monday, Dec 28, 2026
-  assert.equal(formatLocalDateKey(start), '2026-12-28');
-
-  const week = buildWeeklySchedule(dailyPuzzleSpecs, start);
-  assert.equal(week.length, 7);
-  assert.deepEqual(week.map((day) => day.dateKey), [
-    '2026-12-28',
-    '2026-12-29',
-    '2026-12-30',
-    '2026-12-31',
-    '2027-01-01',
-    '2027-01-02',
-    '2027-01-03',
-  ]);
-  assert.deepEqual(week.map((day) => day.dayNumber), [28, 29, 30, 31, 1, 2, 3]);
-  assert.deepEqual(week.map((day) => day.dateLabel), [
-    'Dec 28',
-    'Dec 29',
-    'Dec 30',
-    'Dec 31',
-    'Jan 1',
-    'Jan 2',
-    'Jan 3',
-  ]);
-  assert.deepEqual(week.map((day) => day.isToday), [true, false, false, false, false, false, false]);
-  assert.deepEqual(week.map((day) => day.puzzle.dayOfWeek), [1, 2, 3, 4, 5, 6, 0]);
-  assert.deepEqual(week.map((day) => day.puzzle.id), ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+test('the schedule runs from the first puzzle to today, and keeps later puzzles hidden', () => {
+  const specs = ['2027-01-02', '2026-12-31', '2027-01-01', '2026-12-30'].map((date) => ({ ...dailyPuzzleSpecs[0], date }));
+  const days = buildSchedule(specs, '2027-01-01');
+  assert.deepEqual(days.map((day) => day.dateKey), ['2026-12-30', '2026-12-31', '2027-01-01']);
+  assert.deepEqual(days.map((day) => day.dateLabel), ['Dec 30', 'Dec 31', 'Jan 1']);
+  assert.deepEqual(days.map((day) => day.dayNumber), [30, 31, 1]);
+  assert.deepEqual(days.map((day) => day.dayShort), ['Wed', 'Thu', 'Fri']);
+  assert.deepEqual(days.map((day) => day.isToday), [false, false, true]);
 });
 
-test('buildWeeklySchedule starts on any mid-week local day and wraps cleanly', () => {
-  const thursday = new Date(2026, 5, 11, 15, 45, 0); // Thursday, Jun 11, 2026
-  const week = buildWeeklySchedule(dailyPuzzleSpecs, thursday);
-  assert.equal(week.length, 7);
-  assert.equal(week[0].isToday, true);
-  assert.equal(week[0].dateKey, '2026-06-11');
-  assert.equal(week[0].dateLabel, 'Jun 11');
-  assert.deepEqual(week.map((day) => day.puzzle.dayOfWeek), [4, 5, 6, 0, 1, 2, 3]);
-  assert.deepEqual(week.map((day) => day.puzzle.id), ['thu', 'fri', 'sat', 'sun', 'mon', 'tue', 'wed']);
+test('without a puzzle for today the schedule ends at the newest one, and it is never empty', () => {
+  const newest = puzzles.map((puzzle) => puzzle.date).sort().at(-1);
+  const later = buildSchedule(dailyPuzzleSpecs, '2099-01-01');
+  assert.equal(later.length, puzzles.length);
+  assert.equal(later.at(-1).dateKey, newest);
+  assert.ok(later.every((day) => !day.isToday));
+  assert.equal(buildSchedule(dailyPuzzleSpecs, '2001-01-01').length, 1);
+});
+
+test('the next puzzle on offer goes back in time first, then from the newest day down', () => {
+  assert.equal(nextUnsolved([false, false, false, true], 3), 2);
+  assert.equal(nextUnsolved([false, true, true, false], 2), 0);
+  assert.equal(nextUnsolved([true, true, false, false], 1), 3);
+  assert.equal(nextUnsolved([true, true, true], 1), undefined);
+  assert.equal(nextUnsolved([true, false], 1), undefined);
 });
