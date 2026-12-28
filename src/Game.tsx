@@ -35,7 +35,7 @@ const none: number[] = [];
 /** The chosen day only counts on the date it was chosen on, so the game opens on the newest puzzle each day. */
 type Save = { selected?: { date: string; on: string }; boards: Record<string, Letters> };
 type Look = '3d' | '2d';
-type Settings = { theme: ThemeMode; autoCheck: boolean; look?: Look; knowsDirection?: boolean; hideTimer?: boolean };
+type Settings = { theme: ThemeMode; autoCheck: boolean; look?: Look; knowsDirection?: boolean; hideTimer?: boolean; hideHints?: boolean };
 /**
  * Seconds spent on each day's puzzle, the squares that hints filled in, and the dates on which the player solved one.
  * A puzzle that was started before the game kept time has no seconds.
@@ -299,6 +299,11 @@ export function Game() {
     haptics.selection();
   }
 
+  function toggleHints() {
+    setSettings((previous) => ({ ...previous, hideHints: !previous.hideHints }));
+    haptics.selection();
+  }
+
   const results = seconds === undefined && !revealed.length ? null : [
     clock && `⏱ ${clock}`,
     revealed.length ? `${revealed.length} ${revealed.length === 1 ? 'letter' : 'letters'} revealed` : 'No hints',
@@ -344,7 +349,8 @@ export function Game() {
                     <Text allowFontScaling={false} style={[styles.iconGlyph, gridFull && !activeMarks.length && styles.tileCurrentText]}>✓</Text>
                   </IconButton>
                 )}
-                {!solved && (
+                {/* Not before the settings are there, so a hidden button does not flash up. */}
+                {!solved && settingsLoaded && !settings.hideHints && (
                   <IconButton testID="hint-button" label="Hint" onPress={() => open('hint')} styles={styles}>
                     <BulbIcon color={theme.pine} />
                   </IconButton>
@@ -458,6 +464,8 @@ export function Game() {
                   on={settings.autoCheck} onPress={toggleAutoCheck} styles={styles} />
                 <Toggle testID="timer-toggle" label="Show timer" description="How long each puzzle takes you, from your first letter."
                   on={!settings.hideTimer} onPress={toggleTimer} styles={styles} />
+                <Toggle testID="hints-toggle" label="Show hints" description="The light bulb button, which reveals a letter or a word."
+                  on={!settings.hideHints} onPress={toggleHints} styles={styles} />
               </ScrollView>
             ) : (
               <>
