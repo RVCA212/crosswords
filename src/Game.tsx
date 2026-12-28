@@ -346,7 +346,7 @@ export function Game() {
                 <Text style={styles.brandKicker}>
                   {overlay === 'settings' ? 'PREFERENCES' : overlay === 'word' ? `MERRIAM-WEBSTER · ${dateCaps}` : dateCaps}
                 </Text>
-                <Text accessibilityRole="header" style={styles.sheetTitle}>
+                <Text accessibilityRole="header" style={[styles.sheetTitle, overlay === 'word' && styles.wordSheetTitle]}>
                   {overlay === 'word' ? 'Word of the Day' : overlay === 'settings' ? 'Settings' : 'Play again?'}
                 </Text>
               </View>
@@ -742,6 +742,7 @@ function createStyles(colors: ThemeColors, flat: boolean) {
     sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 9 },
     sheetTitles: { flex: 1 },
     sheetTitle: { fontFamily: serif, fontSize: 28, fontWeight: '700', color: colors.pine },
+    wordSheetTitle: { fontSize: 18, lineHeight: 22, marginTop: 2 },
     directionTabs: { flexDirection: 'row', gap: 6, paddingBottom: 9 },
     directionTab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.keyboard, borderRadius: 8 },
     directionTabActive: { backgroundColor: colors.activeTabBg },
